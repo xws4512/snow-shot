@@ -2,12 +2,36 @@
 #define SNOW_SHOT_TEXTTRANSLATIONPROTOCOL_H
 
 #include "snow_shot/network/snowshotapiclient.h"
+#include "snow_shot/translation/translationlanguagecatalog.h"
 #include <QCryptographicHash>
 #include <QJsonDocument>
+#include <QUrlQuery>
 #include <optional>
 
 namespace snow_shot::text_translation {
 inline std::optional<QString> language(const QString& provider, const QString& code, bool target) {
+    if (provider == googleTranslationProvider || provider == microsoftTranslationProvider ||
+        provider == libreTranslationProvider) {
+        if (!target && (code.isEmpty() || code == u"auto"))
+            return provider == libreTranslationProvider ? QStringLiteral("auto") : QString();
+        if (provider == googleTranslationProvider) {
+            if (code == u"zh-Hans")
+                return QStringLiteral("zh-CN");
+            if (code == u"zh-Hant")
+                return QStringLiteral("zh-TW");
+        } else if (provider == libreTranslationProvider) {
+            if (code == u"zh-Hans")
+                return QStringLiteral("zh");
+            if (code == u"zh-Hant")
+                return QStringLiteral("zt");
+        }
+        for (const auto& language : translation::translationLanguages()) {
+            if (code == QLatin1StringView(language.code))
+                return code;
+        }
+        return std::nullopt;
+    }
+
     const QStringList codes{
         QStringLiteral("auto"),   QStringLiteral("ar"), QStringLiteral("de"),
         QStringLiteral("en"),     QStringLiteral("es"), QStringLiteral("fr"),
@@ -43,6 +67,24 @@ inline std::optional<QString> language(const QString& provider, const QString& c
         return QStringLiteral("zh-CHT");
     return code;
 }
+inline QUrl endpoint(const TextTranslationConfiguration& config,
+                     const SnowShotTranslationRequest& request) {
+    QUrl url(config.endpoint);
+    if (config.provider == microsoftTranslationProvider) {
+        const auto source = language(config.provider, request.sourceLanguage, false);
+        const auto target = language(config.provider, request.targetLanguage, true);
+        if (!source || !target)
+            return {};
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("api-version"), QStringLiteral("3.0"));
+        query.addQueryItem(QStringLiteral("to"), *target);
+        if (!source->isEmpty())
+            query.addQueryItem(QStringLiteral("from"), *source);
+        url.setQuery(query);
+    }
+    return url;
+}
+
 inline QByteArray digest(const QString& value, QCryptographicHash::Algorithm algorithm) {
     return QCryptographicHash::hash(value.toUtf8(), algorithm).toHex();
 }
@@ -53,6 +95,27 @@ inline QByteArray body(const TextTranslationConfiguration& config,
     const auto target = language(config.provider, request.targetLanguage, true);
     if (!source || !target)
         return {};
+    if (config.provider == googleTranslationProvider) {
+        QJsonObject object{{QStringLiteral("q"), request.text},
+                           {QStringLiteral("target"), *target},
+                           {QStringLiteral("format"), QStringLiteral("text")}};
+        if (!source->isEmpty())
+            object.insert(QStringLiteral("source"), *source);
+        return QJsonDocument(object).toJson(QJsonDocument::Compact);
+    }
+    if (config.provider == microsoftTranslationProvider) {
+        return QJsonDocument(QJsonArray{QJsonObject{{QStringLiteral("Text"), request.text}}})
+            .toJson(QJsonDocument::Compact);
+    }
+    if (config.provider == libreTranslationProvider) {
+        QJsonObject object{{QStringLiteral("q"), request.text},
+                           {QStringLiteral("source"), *source},
+                           {QStringLiteral("target"), *target},
+                           {QStringLiteral("format"), QStringLiteral("text")}};
+        if (!config.apiKey.isEmpty())
+            object.insert(QStringLiteral("api_key"), config.apiKey);
+        return QJsonDocument(object).toJson(QJsonDocument::Compact);
+    }
     if (config.provider == QStringLiteral("deeplx")) {
         return QJsonDocument(QJsonObject{{QStringLiteral("text"), request.text},
                                          {QStringLiteral("source_lang"), *source},
@@ -111,9 +174,46 @@ struct Response {
 inline Response parse(const QString& provider, const QByteArray& bytes) {
     Response result;
     const auto document = QJsonDocument::fromJson(bytes);
+    if (provider == microsoftTranslationProvider && document.isArray()) {
+        const auto inputs = document.array();
+        if (inputs.size() != 1)
+            return result;
+        const auto entries =
+            inputs.first().toObject().value(QStringLiteral("translations")).toArray();
+        if (entries.size() == 1) {
+            result.text = entries.first().toObject().value(QStringLiteral("text")).toString();
+            result.valid = !result.text.trimmed().isEmpty();
+        }
+        return result;
+    }
     if (!document.isObject())
         return result;
     const auto object = document.object();
+    if (provider == googleTranslationProvider || provider == microsoftTranslationProvider) {
+        const auto error = object.value(QStringLiteral("error")).toObject();
+        if (!error.isEmpty()) {
+            const int code = error.value(QStringLiteral("code")).toInt(-1);
+            result.code = QString::number(code);
+            result.throttled = code == 429 || (code >= 429000 && code < 430000);
+            return result;
+        }
+        if (provider == microsoftTranslationProvider)
+            return result;
+        const auto entries =
+            object.value(QStringLiteral("data")).toObject()
+                .value(QStringLiteral("translations")).toArray();
+        if (entries.size() == 1) {
+            result.text =
+                entries.first().toObject().value(QStringLiteral("translatedText")).toString();
+            result.valid = !result.text.trimmed().isEmpty();
+        }
+        return result;
+    }
+    if (provider == libreTranslationProvider) {
+        result.text = object.value(QStringLiteral("translatedText")).toString();
+        result.valid = !object.contains(QStringLiteral("error")) && !result.text.trimmed().isEmpty();
+        return result;
+    }
     if (provider == QStringLiteral("deeplx")) {
         const auto code = object.value(QStringLiteral("code"));
         if (!code.isDouble() || code.toDouble() != code.toInt(-1))

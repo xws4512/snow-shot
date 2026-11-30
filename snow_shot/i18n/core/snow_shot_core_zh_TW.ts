@@ -720,6 +720,10 @@ so every moment on screen can be expressed clearly and shared easily</source>
             <translation>文件辨識結果過大</translation>
         </message>
         <message>
+            <source>Enter an API key for this provider in Translation services</source>
+            <translation>請在「翻譯服務」中填寫此服務的 API 金鑰</translation>
+        </message>
+        <message>
             <source>Image conversion failed</source>
             <translation>影像轉換失敗</translation>
         </message>

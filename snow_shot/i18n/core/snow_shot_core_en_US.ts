@@ -720,6 +720,10 @@ so every moment on screen can be expressed clearly and shared easily</translatio
             <translation>Document recognition response is too large</translation>
         </message>
         <message>
+            <source>Enter an API key for this provider in Translation services</source>
+            <translation>Enter an API key for this provider in Translation services</translation>
+        </message>
+        <message>
             <source>Image conversion failed</source>
             <translation>Image conversion failed</translation>
         </message>

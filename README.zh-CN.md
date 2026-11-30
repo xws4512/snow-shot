@@ -36,6 +36,19 @@
 
 <a id="download"></a>
 
+
+### 本分支的翻译选项
+
+在 **设置 → 连接与服务 → 翻译服务 → 添加配置** 中添加服务，再从翻译窗口或截图翻译设置里选择它。
+
+- **谷歌翻译**使用 Cloud Translation Basic v2，填写启用了翻译 API 的 Google Cloud 项目的 API 密钥。
+- **微软翻译**使用 Azure Translator v3。可选择 Azure 的 F0 免费层，填写 API 密钥。区域或多服务资源还需填写资源区域，例如 `eastus2`。
+- **LibreTranslate** 支持自建服务，例如 `http://nas.local:5000/translate`。实例未启用身份验证时，API 密钥可以留空。支持的语言取决于安装的模型。
+- 现有的 DeepL、DeepLX、百度、有道和自定义 OpenAI 兼容模型仍可配置。
+
+此分支停用 Snow Shot 账号、会员与额度、云设置同步、内置在线翻译及上游应用更新。截图翻译在本地识别文字，然后把识别到的文本发送给你选定的翻译服务。按需获取本地 OCR 模型仍使用上游公布的模型文件。
+
+
 ## 📦 下载安装
 
 [![WinGet](https://img.shields.io/badge/WinGet-0078D4?style=flat-square)](docs/snow-shot-releases.md#winget)

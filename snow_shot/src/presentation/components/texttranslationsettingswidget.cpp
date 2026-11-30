@@ -30,6 +30,22 @@ namespace settings = snow_shot::presentation::settings;
 namespace fields = snow_shot::presentation::components::form_fields;
 
 namespace {
+QString translationProviderLabel(const QString& provider) {
+    if (provider == googleTranslationProvider)
+        return TextTranslationSettingsWidget::tr("Google Translate");
+    if (provider == microsoftTranslationProvider)
+        return TextTranslationSettingsWidget::tr("Microsoft Translator");
+    if (provider == libreTranslationProvider)
+        return TextTranslationSettingsWidget::tr("LibreTranslate");
+    if (provider == QStringLiteral("deepl"))
+        return TextTranslationSettingsWidget::tr("DeepL");
+    if (provider == QStringLiteral("deeplx"))
+        return TextTranslationSettingsWidget::tr("DeepLX");
+    if (provider == QStringLiteral("baidu"))
+        return TextTranslationSettingsWidget::tr("Baidu");
+    return TextTranslationSettingsWidget::tr("Youdao");
+}
+
 class ConfigurationRow final : public QWidget {
   public:
     ConfigurationRow(const presentation::styles::ThemeColorScheme& scheme, QWidget* parent)
@@ -169,11 +185,7 @@ void TextTranslationSettingsWidget::rebuild(bool force) {
         layout->setContentsMargins(12, 8, 12, 8);
         layout->setSpacing(4);
         layout->addWidget(new ConfigurationNameLabel(model.name, row));
-        auto* tag = new AdTag(model.provider == QStringLiteral("deepl")    ? tr("DeepL")
-                              : model.provider == QStringLiteral("deeplx") ? tr("DeepLX")
-                              : model.provider == QStringLiteral("baidu")  ? tr("Baidu")
-                                                                           : tr("Youdao"),
-                              row);
+        auto* tag = new AdTag(translationProviderLabel(model.provider), row);
         layout->addWidget(tag);
         layout->addStretch(1);
         const QStringList labels{tr("Edit"), tr("Delete"), tr("Copy")};
@@ -411,6 +423,13 @@ void TextTranslationSettingsWidget::submitEditor(bool saveChanges) {
                                        m_inputs[2]->text().trimmed(),
                                        m_inputs[3]->text().trimmed(),
                                        static_cast<int>(m_concurrency->value())};
+    const bool google = value.provider == googleTranslationProvider;
+    const bool microsoft = value.provider == microsoftTranslationProvider;
+    const QString fixedEndpoint = fixedTranslationEndpoint(value.provider);
+    if (!fixedEndpoint.isEmpty())
+        value.endpoint = fixedEndpoint;
+    if (google || value.provider == libreTranslationProvider)
+        value.applicationId.clear();
     auto models = m_session.textTranslationConfigurations();
     std::array<QString, 4> errors;
     if (value.name.isEmpty()) {
@@ -425,8 +444,13 @@ void TextTranslationSettingsWidget::submitEditor(bool saveChanges) {
         errors[1] =
             tr("Enter a full HTTP or HTTPS endpoint without embedded credentials or a fragment");
     }
-    if (value.apiKey.contains(u'\r') || value.apiKey.contains(u'\n')) {
+    if ((google || microsoft) && value.apiKey.isEmpty()) {
+        errors[2] = tr("Enter an API key");
+    } else if (value.apiKey.contains(u'\r') || value.apiKey.contains(u'\n')) {
         errors[2] = tr("The API key must not contain line breaks");
+    }
+    if (microsoft && !validMicrosoftTranslationRegion(value.applicationId)) {
+        errors[3] = tr("Enter the Azure resource region using lowercase letters and numbers");
     }
     QWidget* firstInvalid = nullptr;
     for (size_t i = 0; i < errors.size(); ++i) {
@@ -483,13 +507,17 @@ void TextTranslationSettingsWidget::translateModal() {
         const QString provider = m_provider->currentValue().toString();
         const bool deepL = provider.isEmpty() || provider == QStringLiteral("deepl");
         const bool deepLX = provider == QStringLiteral("deeplx");
+        const bool google = provider == googleTranslationProvider;
+        const bool microsoft = provider == microsoftTranslationProvider;
+        const bool libre = provider == libreTranslationProvider;
         const char* labels[] = {
             QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "Configuration name"),
             QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "API URL"),
-            (deepL || deepLX)
+            (deepL || deepLX || google || microsoft || libre)
                 ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "API key")
                 : QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "Application secret"),
-            QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "Application ID"),
+            microsoft ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "Azure resource region")
+                      : QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "Application ID"),
             QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "Service format"),
             QT_TRANSLATE_NOOP("TextTranslationSettingsWidget", "Concurrency")};
         const char* descriptions[] = {
@@ -497,11 +525,17 @@ void TextTranslationSettingsWidget::translateModal() {
             QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
                               "The full translation endpoint. Its path and query are used as "
                               "entered"),
-            deepLX ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
-                                       "Optional access token sent as a Bearer token")
-                   : QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
-                                       "Optional for servers that do not require authentication"),
-            nullptr,
+            google ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
+                                       "Required. Text is sent to Google Cloud Translation.")
+            : microsoft ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
+                                            "Required. Text is sent to Microsoft Translator.")
+            : deepLX ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
+                                         "Optional access token sent as a Bearer token")
+                     : QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
+                                         "Optional for servers that do not require authentication"),
+            microsoft ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
+                                          "Required for regional or multi-service Azure resources")
+                      : nullptr,
             nullptr,
             QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
                               "Maximum simultaneous requests for this configuration across "
@@ -512,16 +546,18 @@ void TextTranslationSettingsWidget::translateModal() {
             metadata.description = {"TextTranslationSettingsWidget", descriptions[i]};
             m_formFields[i]->setMetadata(metadata);
         }
-        m_formFields[3]->setFieldVisible(!deepL && !deepLX);
+        m_formFields[1]->setFieldVisible(!google && !microsoft);
+        m_formFields[3]->setFieldVisible(!deepL && !deepLX && !google && !libre);
         const QSignalBlocker blocker(m_provider);
         QVector<AdComboBox::Option> options;
         const QStringList ids{QStringLiteral("deepl"), QStringLiteral("deeplx"),
-                              QStringLiteral("baidu"), QStringLiteral("youdao")};
-        const QStringList names{tr("DeepL"), tr("DeepLX"), tr("Baidu"), tr("Youdao")};
-        for (int i = 0; i < ids.size(); ++i) {
+                              QStringLiteral("baidu"), QStringLiteral("youdao"),
+                              googleTranslationProvider, microsoftTranslationProvider,
+                              libreTranslationProvider};
+        for (const auto& id : ids) {
             AdComboBox::Option option;
-            option.value = ids[i];
-            option.label = names[i];
+            option.value = id;
+            option.label = translationProviderLabel(id);
             options.append(option);
         }
         m_formFields[4]->synchronize([&] {

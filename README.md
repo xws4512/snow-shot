@@ -37,6 +37,19 @@
 
 <a id="download"></a>
 
+
+### Translation in this fork
+
+Open **Settings → Connections and services → Translation services → Add configuration**. Select the service in the Translation window or in screenshot translation settings.
+
+- **Google Translate** uses Cloud Translation Basic v2. Enter an API key from a Google Cloud project with Cloud Translation enabled.
+- **Microsoft Translator** uses Azure Translator v3. The F0 tier is available. Enter your API key and, for regional or multi-service resources, your Azure region such as `eastus2`.
+- **LibreTranslate** supports self-hosted endpoints such as `http://nas.local:5000/translate`. Leave the API key empty if your instance requires no authentication. Available languages depend on the installed models.
+- DeepL, DeepLX, Baidu, Youdao, and custom OpenAI-compatible models are also available.
+
+This fork disables Snow Shot accounts, membership and credits, cloud settings sync, built-in online translation, and upstream app updates. Screenshot translation runs OCR locally and sends the extracted text to your selected provider. On-demand OCR models are still retrieved from the published upstream model files.
+
+
 ## 📦 Download and install
 
 [![WinGet](https://img.shields.io/badge/WinGet-0078D4?style=flat-square)](docs/snow-shot-releases.md#winget)

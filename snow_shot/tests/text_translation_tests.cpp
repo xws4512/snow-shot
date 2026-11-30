@@ -151,6 +151,110 @@ void persistence(const QString& provider) {
     require(textTranslationConfigurationsFromJson(imported.values[key]).first().apiKey.isEmpty(),
             "changed endpoint cannot inherit secret");
 }
+void newProviderProtocols() {
+    const QString source = QStringLiteral("Hello & goodbye\n<text>");
+    const SnowShotTranslationRequest request{
+        {}, QStringLiteral("auto"), QStringLiteral("zh-Hant"), source, {}};
+
+    auto google = config(googleTranslationEndpoint, googleTranslationProvider);
+    const auto googleRequest = QJsonDocument::fromJson(
+        text_translation::body(google, request, {}, {})).object();
+    require(googleRequest.value(QStringLiteral("q")) == source &&
+                googleRequest.value(QStringLiteral("target")).toString() == u"zh-TW" &&
+                googleRequest.value(QStringLiteral("format")).toString() == u"text" &&
+                !googleRequest.contains(QStringLiteral("source")),
+            "Google uses plain text, Traditional Chinese and implicit detection");
+    const auto googleResult = text_translation::parse(
+        google.provider, R"({"data":{"translations":[{"translatedText":"one\ntwo"}]}})");
+    require(googleResult.valid && googleResult.text == u"one\ntwo",
+            "Google preserves response line breaks");
+    const auto limited = text_translation::parse(
+        google.provider, R"({"error":{"code":429,"message":"secret details"}})");
+    require(!limited.valid && limited.throttled && limited.code == u"429",
+            "Google errors expose only the status code");
+
+    auto microsoft = config(microsoftTranslationEndpoint, microsoftTranslationProvider);
+    microsoft.applicationId = QStringLiteral("eastus2");
+    const QUrlQuery microsoftQuery(text_translation::endpoint(microsoft, request));
+    const auto microsoftBody =
+        QJsonDocument::fromJson(text_translation::body(microsoft, request, {}, {})).array();
+    require(microsoftQuery.queryItemValue(QStringLiteral("api-version")) == u"3.0" &&
+                microsoftQuery.queryItemValue(QStringLiteral("to")) == u"zh-Hant" &&
+                !microsoftQuery.hasQueryItem(QStringLiteral("from")) &&
+                microsoftBody.first().toObject().value(QStringLiteral("Text")) == source,
+            "Microsoft sends its expected query and body");
+    require(text_translation::parse(microsoft.provider,
+                                    R"([{"translations":[{"text":"translated"}]}])").valid,
+            "Microsoft unwraps the translation array");
+
+    auto libre = config(QStringLiteral("http://localhost:5000/translate"), libreTranslationProvider);
+    libre.apiKey.clear();
+    const auto libreBody =
+        QJsonDocument::fromJson(text_translation::body(libre, request, {}, {})).object();
+    require(libreBody.value(QStringLiteral("q")) == source &&
+                libreBody.value(QStringLiteral("source")).toString() == u"auto" &&
+                libreBody.value(QStringLiteral("target")).toString() == u"zt" &&
+                !libreBody.contains(QStringLiteral("api_key")),
+            "self-hosted LibreTranslate supports auto detection without credentials");
+    require(text_translation::parse(libre.provider, R"({"translatedText":"translated"})").valid &&
+                !text_translation::parse(libre.provider, R"({"error":"bad language"})").valid,
+            "LibreTranslate recognizes success and rejects API errors");
+
+    google.name = QStringLiteral("Google");
+    microsoft.name = QStringLiteral("Microsoft");
+    libre.name = QStringLiteral("LibreTranslate");
+    const TextTranslationConfigurations providers{google, microsoft, libre};
+    bool valid = false;
+    require(textTranslationConfigurationsFromJson(textTranslationConfigurationsToJson(providers),
+                                                 &valid) == providers && valid,
+            "new services round-trip through existing configuration data");
+    google.endpoint = QStringLiteral("https://example.test/translate");
+    microsoft.applicationId = QStringLiteral("eastus2\r\nInjected");
+    require(textTranslationConfigurationsFromJson(
+                textTranslationConfigurationsToJson({google, microsoft}), &valid).isEmpty() &&
+                !valid,
+            "cloud keys cannot be sent to arbitrary hosts or paired with malformed region headers");
+}
+
+void customOnlyTranslation() {
+    HttpServer server;
+    QTemporaryDir directory;
+    require(directory.isValid(), "isolated settings directory");
+    storage::ConfigurationStore settings(directory.filePath(QStringLiteral("config.json")),
+                                         true, true, 60000);
+    QUrl url(server.url());
+    url.setPath(QStringLiteral("/translate"));
+    url.setQuery(QString());
+    const QString endpoint = url.toString();
+    const auto libre = config(endpoint, libreTranslationProvider);
+    const QString model = QStringLiteral("screenshot_translation/model");
+    require(settings.setValue(QStringLiteral("screenshot_translation/source_language"),
+                              QStringLiteral("en")) &&
+                settings.setValue(QStringLiteral("screenshot_translation/target_language"),
+                                  QStringLiteral("fr")) &&
+                settings.setValue(model, QStringLiteral("free-translation")) &&
+                settings.setValue(key, textTranslationConfigurationsToJson({libre})),
+            "old preferences and configured translation service load together");
+    SnowShotApiClient client(endpoint, nullptr, SnowShotApiClient::ServicePolicy::CustomOnly);
+    auto& service = translation::TranslationService::forClient(client, settings, QLocale::c());
+    service.refreshModels(true);
+    require(client.baseUrl().isEmpty() && !client.setBaseUrl(endpoint) &&
+                service.models().size() == 1 && service.models().first().id == libre.selectionId() &&
+                service.preferences().modelId == libre.selectionId(),
+            "custom-only mode ignores the vendor and migrates the existing selection");
+    std::unique_ptr<translation::TranslationJob> job(
+        service.createJob({QStringLiteral("Hello")}, nullptr));
+    job->start();
+    waitUntil([&] { return server.requests.size() == 1; }, "only the chosen provider receives text");
+    require(server.requests.first().headers.startsWith("POST /translate HTTP/1.1"),
+            "no request is made to the vendor account or translation catalog");
+    server.respond(0, R"({"translatedText":"Bonjour"})");
+    waitUntil([&] { return !job->busy(); }, "custom translation completes");
+    require(job->state() == translation::TranslationJob::State::Completed &&
+                job->units().first().text == u"Bonjour",
+            "custom translation returns the result through the normal job");
+}
+
 void protocols() {
     for (const auto& provider : {QStringLiteral("deepl"), QStringLiteral("deeplx"),
                                  QStringLiteral("baidu"), QStringLiteral("youdao")}) {
@@ -740,6 +844,8 @@ int main(int argc, char** argv) {
         queueAndJobs(provider);
         unavailableCatalog(provider);
     }
+    newProviderProtocols();
+    customOnlyTranslation();
     protocols();
     additionalProviderLanguages();
     deepLXWithoutToken();

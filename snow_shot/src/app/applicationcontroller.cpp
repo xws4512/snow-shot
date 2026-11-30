@@ -23,10 +23,6 @@
 #include "snow_shot/platform/windows/administratorlaunch.h"
 #if SNOW_SHOT_ENABLE_TEXT_TRANSLATION
 #include "snow_shot/translation/translationservice.h"
-#include "snow_shot/app/accountsessionservice.h"
-#endif
-#if !SNOW_SHOT_EDITION_MINI
-#include "snow_shot/app/cloudsettingssyncservice.h"
 #endif
 #include "snow_shot/presentation/languagemanager.h"
 #include "snow_shot/presentation/styles/thememanager.h"
@@ -379,16 +375,8 @@ class ApplicationController::Impl {
             static_cast<void>(applicationStorage.initialize());
         }
 #if SNOW_SHOT_ENABLE_TEXT_TRANSLATION
-        translationClient =
-            std::make_unique<SnowShotApiClient>(SnowShotApiClient::configuredBaseUrl(
-                applicationStorage.configuration()
-                    .value(QStringLiteral("api_configuration/server_url"))
-                    .toString()));
-        auto* accountSession = AccountSessionService::forClient(translationClient.get());
-        QObject::connect(accountSession, &AccountSessionService::registrationActivated, &q, [this] {
-            static_cast<void>(actionGate.dispatch(
-                [this] { ensureMainWindow().showSettingsLocation(QStringLiteral("account")); }));
-        });
+        translationClient = std::make_unique<SnowShotApiClient>(
+            QString{}, nullptr, SnowShotApiClient::ServicePolicy::CustomOnly);
         translationService = &translation::TranslationService::forClient(
             *translationClient, applicationStorage.configuration(),
             presentation::LanguageManager::instance().currentLocale());
@@ -402,11 +390,6 @@ class ApplicationController::Impl {
         // instances receive a consumer of this service instead of creating a
         // second child process for each controller.
         ScreenshotOcrRecognitionService::Options ocrOptions;
-#if !SNOW_SHOT_EDITION_MINI
-        deferSynchronizedOcrModel = CloudSettingsSyncService::shouldDeferOcrModelDownload(
-            applicationStorage.configuration());
-        ocrOptions.tryCachedFallbackAtStartup = deferSynchronizedOcrModel;
-#endif
         ocrOptions.offlineRoot =
             QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("assets/ocr"));
         if (applicationStorage.isInitialized() &&
@@ -423,48 +406,50 @@ class ApplicationController::Impl {
         ocrRecognition = std::make_unique<ScreenshotOcrRecognitionService>(ocrOptions, &q);
         auto& configuration = applicationStorage.configuration();
         presentation::bindOcrProxyConfiguration(*ocrRecognition, configuration);
-        updates = new update::UpdateService(update::defaultUpdateServiceOptions(), &app);
-        updates->setProgressAppearance(
-            presentation::styles::ThemeManager::instance().updateProgressAppearance());
-        QObject::connect(
-            &adqt::theme::ThemeManager::instance(), &adqt::theme::ThemeManager::themeChanged,
-            updates, [updateService = updates] {
-                updateService->setProgressAppearance(
-                    presentation::styles::ThemeManager::instance().updateProgressAppearance());
-            });
-        updates->setMode(configuration.value(QStringLiteral("updates/mode")).toString());
-        updates->setProxyConfiguration(
-            configuration.value(QStringLiteral("network/proxy")).toString(),
-            configuration.value(QStringLiteral("network/http_proxy")).toString());
-        QObject::connect(&presentation::LanguageManager::instance(),
-                         &presentation::LanguageManager::languageChanged, updates,
-                         [updateService = updates] {
-                             QEvent event(QEvent::LanguageChange);
-                             QCoreApplication::sendEvent(updateService, &event);
-                         });
-        QObject::connect(
-            updates, &update::UpdateService::automaticUpdateAvailable, &q,
-            [this](const QString& version) {
+        if constexpr (edition::upstreamUpdates) {
+            updates = new update::UpdateService(update::defaultUpdateServiceOptions(), &app);
+            updates->setProgressAppearance(
+                presentation::styles::ThemeManager::instance().updateProgressAppearance());
+            QObject::connect(
+                &adqt::theme::ThemeManager::instance(), &adqt::theme::ThemeManager::themeChanged,
+                updates, [updateService = updates] {
+                    updateService->setProgressAppearance(
+                        presentation::styles::ThemeManager::instance().updateProgressAppearance());
+                });
+            updates->setMode(configuration.value(QStringLiteral("updates/mode")).toString());
+            updates->setProxyConfiguration(
+                configuration.value(QStringLiteral("network/proxy")).toString(),
+                configuration.value(QStringLiteral("network/http_proxy")).toString());
+            QObject::connect(&presentation::LanguageManager::instance(),
+                             &presentation::LanguageManager::languageChanged, updates,
+                             [updateService = updates] {
+                                 QEvent event(QEvent::LanguageChange);
+                                 QCoreApplication::sendEvent(updateService, &event);
+                             });
+            QObject::connect(
+                updates, &update::UpdateService::automaticUpdateAvailable, &q,
+                [this](const QString& version) {
+                    systemTray.showUpdateMessage(
+                        (edition::isMini
+                             ? ApplicationController::tr(
+                                   "%1 %2 is available. Open About for update options")
+                                   .arg(edition::productName(), version)
+                             : ApplicationController::tr(
+                                   "Snow Shot %1 is available. Open About for update options")
+                                   .arg(version)));
+                });
+#ifndef Q_OS_MACOS
+            QObject::connect(updates, &update::UpdateService::updateReady, &q, [this] {
                 systemTray.showUpdateMessage(
                     (edition::isMini
                          ? ApplicationController::tr(
-                               "%1 %2 is available. Open About for update options")
-                               .arg(edition::productName(), version)
+                               "An update is ready. Open About to restart and update %1")
+                               .arg(edition::productName())
                          : ApplicationController::tr(
-                               "Snow Shot %1 is available. Open About for update options")
-                               .arg(version)));
+                               "An update is ready. Open About to restart and update Snow Shot")));
             });
-#ifndef Q_OS_MACOS
-        QObject::connect(updates, &update::UpdateService::updateReady, &q, [this] {
-            systemTray.showUpdateMessage(
-                (edition::isMini
-                     ? ApplicationController::tr(
-                           "An update is ready. Open About to restart and update %1")
-                           .arg(edition::productName())
-                     : ApplicationController::tr(
-                           "An update is ready. Open About to restart and update Snow Shot")));
-        });
 #endif
+        }
         platform::windows::setAdministratorRestartGuard([this] { return restartAllowed(); });
 #ifdef Q_OS_WIN
         migrationInput = new ApplicationInputGuard(&q);
@@ -529,101 +514,103 @@ class ApplicationController::Impl {
                              q.handleLaunchRequest(intent.replayArguments());
                          });
 #endif
-        QObject::connect(updates, &update::UpdateService::restartRequested, &q, [this] {
-            if (platform::windows::administratorOperationPending())
-                return;
-            if (!inspectAdmission(ApplicationOperation::UpdateRequest).allowed()) {
-                updates->reportBlocked(ApplicationController::tr(
-                    "Finish capturing, recording, or exporting before updating"));
-                return;
-            }
-            if (!storage::ApplicationStorage::instance().flushNow().success) {
-                updates->reportBlocked(ApplicationController::tr(
-                    "Your settings could not be saved. Please retry before updating"));
-                return;
-            }
-            if (imageEditingWindowCoordinator) {
-                imageEditingWindowCoordinator->confirmShutdown([this](bool accepted) {
-                    if (!accepted ||
-                        !inspectAdmission(ApplicationOperation::UpdateRequest).allowed())
-                        return;
-                    imageEditingWindowCoordinator->shutdown();
-                    updates->beginApply();
-                });
-            } else
-                updates->beginApply();
-        });
         handoffInput = new ApplicationInputGuard(&q);
         app.installEventFilter(handoffInput);
-        QObject::connect(updates, &update::UpdateService::handoffPendingChanged, &q,
-                         [this](bool pending) { setUpdateHandoffPending(pending); });
-        updates->setHandoffApproval(&q, [this] {
-            const QPointer<ApplicationController> lifetime(&q);
-            const auto prepare = [this, &lifetime] {
-                if (!inspectAdmission(ApplicationOperation::UpdateHandoff).allowed())
-                    return false;
-                if (imageEditingWindowCoordinator &&
-                    !imageEditingWindowCoordinator->prepareForUpdateHandoff())
-                    return false;
-                return lifetime && inspectAdmission(ApplicationOperation::UpdateHandoff).allowed();
-            };
-            const auto refuse = [this, &lifetime] {
-                if (lifetime)
+        if constexpr (edition::upstreamUpdates) {
+            QObject::connect(updates, &update::UpdateService::restartRequested, &q, [this] {
+                if (platform::windows::administratorOperationPending())
+                    return;
+                if (!inspectAdmission(ApplicationOperation::UpdateRequest).allowed()) {
                     updates->reportBlocked(ApplicationController::tr(
                         "Finish capturing, recording, or exporting before updating"));
-                return false;
-            };
-            if (!prepare())
-                return refuse();
-            const bool flushed = storage::ApplicationStorage::instance().flushNow().success;
-            if (!lifetime)
-                return false;
-            // Checkpoint observers can admit work or create/change an editor. Reprepare pending
-            // edits without prompting, then inspect immediately before the updater freezes input.
-            if (!flushed || !prepare())
-                return refuse();
-            return true;
-        });
-        updates->setHandoffValidation(&q, [this] {
-            const QPointer<ApplicationController> lifetime(&q);
-            // Pause acquisition can synchronously publish checkpoints or retire MCP resources.
-            // Ignore only this handoff's reservation, retaining every newly observed blocker.
-            const auto prepare = [this, &lifetime] {
-                if (!handoffPause || !inspectAdmission(ApplicationOperation::UpdateHandoff,
-                                                       OwnedPause::UpdateHandoff)
-                                          .allowed())
+                    return;
+                }
+                if (!storage::ApplicationStorage::instance().flushNow().success) {
+                    updates->reportBlocked(ApplicationController::tr(
+                        "Your settings could not be saved. Please retry before updating"));
+                    return;
+                }
+                if (imageEditingWindowCoordinator) {
+                    imageEditingWindowCoordinator->confirmShutdown([this](bool accepted) {
+                        if (!accepted ||
+                            !inspectAdmission(ApplicationOperation::UpdateRequest).allowed())
+                            return;
+                        imageEditingWindowCoordinator->shutdown();
+                        updates->beginApply();
+                    });
+                } else
+                    updates->beginApply();
+            });
+            QObject::connect(updates, &update::UpdateService::handoffPendingChanged, &q,
+                             [this](bool pending) { setUpdateHandoffPending(pending); });
+            updates->setHandoffApproval(&q, [this] {
+                const QPointer<ApplicationController> lifetime(&q);
+                const auto prepare = [this, &lifetime] {
+                    if (!inspectAdmission(ApplicationOperation::UpdateHandoff).allowed())
+                        return false;
+                    if (imageEditingWindowCoordinator &&
+                        !imageEditingWindowCoordinator->prepareForUpdateHandoff())
+                        return false;
+                    return lifetime && inspectAdmission(ApplicationOperation::UpdateHandoff).allowed();
+                };
+                const auto refuse = [this, &lifetime] {
+                    if (lifetime)
+                        updates->reportBlocked(ApplicationController::tr(
+                            "Finish capturing, recording, or exporting before updating"));
                     return false;
-                if (imageEditingWindowCoordinator &&
-                    !imageEditingWindowCoordinator->prepareForUpdateHandoff())
+                };
+                if (!prepare())
+                    return refuse();
+                const bool flushed = storage::ApplicationStorage::instance().flushNow().success;
+                if (!lifetime)
                     return false;
-                return lifetime && handoffPause &&
-                       inspectAdmission(ApplicationOperation::UpdateHandoff,
-                                        OwnedPause::UpdateHandoff)
-                           .allowed();
-            };
-            if (!prepare())
-                return false;
-            // Closing admission can checkpoint stacking/configuration after initial approval's
-            // flush. Persist that state with the pause held, then recheck flush observers too.
-            const bool flushed = storage::ApplicationStorage::instance().flushNow().success;
-            if (!lifetime)
-                return false;
-            if (!flushed) {
-                updates->reportBlocked(ApplicationController::tr(
-                    "Your settings could not be saved. Please retry before updating"));
-                return false;
-            }
-            return prepare();
-        });
-        QObject::connect(updates, &update::UpdateService::handoffCommitted, &q, [this] {
-            if (handoffPause)
-                handoffPause->commit();
-            globalShortcutManager.setGlobalShortcutsEnabled(false);
-            globalMouseManager.shutdown();
-            // Keep resources paused, but permit the terminal Quit event through the input filter.
-            handoffInput->active = false;
-            QApplication::quit();
-        });
+                // Checkpoint observers can admit work or create/change an editor. Reprepare pending
+                // edits without prompting, then inspect immediately before the updater freezes input.
+                if (!flushed || !prepare())
+                    return refuse();
+                return true;
+            });
+            updates->setHandoffValidation(&q, [this] {
+                const QPointer<ApplicationController> lifetime(&q);
+                // Pause acquisition can synchronously publish checkpoints or retire MCP resources.
+                // Ignore only this handoff's reservation, retaining every newly observed blocker.
+                const auto prepare = [this, &lifetime] {
+                    if (!handoffPause || !inspectAdmission(ApplicationOperation::UpdateHandoff,
+                                                           OwnedPause::UpdateHandoff)
+                                              .allowed())
+                        return false;
+                    if (imageEditingWindowCoordinator &&
+                        !imageEditingWindowCoordinator->prepareForUpdateHandoff())
+                        return false;
+                    return lifetime && handoffPause &&
+                           inspectAdmission(ApplicationOperation::UpdateHandoff,
+                                            OwnedPause::UpdateHandoff)
+                               .allowed();
+                };
+                if (!prepare())
+                    return false;
+                // Closing admission can checkpoint stacking/configuration after initial approval's
+                // flush. Persist that state with the pause held, then recheck flush observers too.
+                const bool flushed = storage::ApplicationStorage::instance().flushNow().success;
+                if (!lifetime)
+                    return false;
+                if (!flushed) {
+                    updates->reportBlocked(ApplicationController::tr(
+                        "Your settings could not be saved. Please retry before updating"));
+                    return false;
+                }
+                return prepare();
+            });
+            QObject::connect(updates, &update::UpdateService::handoffCommitted, &q, [this] {
+                if (handoffPause)
+                    handoffPause->commit();
+                globalShortcutManager.setGlobalShortcutsEnabled(false);
+                globalMouseManager.shutdown();
+                // Keep resources paused, but permit the terminal Quit event through the input filter.
+                handoffInput->active = false;
+                QApplication::quit();
+            });
+        }
         applyRuntimeConfiguration(configuration.value(kPinBorderColorKey), kPinBorderColorKey);
         applyRuntimeConfiguration(configuration.value(kPinBorderActiveColorKey),
                                   kPinBorderActiveColorKey);
@@ -685,17 +672,6 @@ class ApplicationController::Impl {
                     applyOcrConfiguration();
                 }
             });
-#if !SNOW_SHOT_EDITION_MINI
-        CloudSettingsSyncService::Options syncOptions;
-#ifdef Q_OS_WIN
-        syncOptions.commitMenuSettings = [](const auto& values, const auto& commit) {
-            const platform::windows::ShellContextMenuRegistration registration;
-            return registration.change(registration.preferences(values), commit).success;
-        };
-#endif
-        cloudSettingsSync = std::make_unique<CloudSettingsSyncService>(
-            *accountSession, configuration, std::move(syncOptions), &q);
-#endif
         mcpLifecycle = std::make_unique<mcp::McpRuntimeLifecycle>(mcp::McpRuntimeLifecycle::Hooks{
             [this] { return startMcp(); }, [this](auto done) { mcpGraph.drain(std::move(done)); },
             [this] { mcpGraph.stop(); }});
@@ -805,7 +781,7 @@ class ApplicationController::Impl {
               (handoffPause && handoffPause->committed())));
         facts.storageChanging = applicationStorage.directoryChanging();
         facts.updaterUnavailableOrApplying =
-            !updates || updates->status().state == update::UpdateState::Applying;
+            updates && updates->status().state == update::UpdateState::Applying;
         facts.updaterBusy = updates && (updates->busy() || updates->handoffPending());
         facts.captureBusy = screenshotController && screenshotController->blocksApplicationUpdate(
                                                         ownedPause == OwnedPause::None);
@@ -1025,7 +1001,8 @@ class ApplicationController::Impl {
             return;
 #ifdef Q_OS_WIN
         const auto intent = shellLaunches.takeUpdate();
-        updates->clearRelaunchArguments();
+        if (updates)
+            updates->clearRelaunchArguments();
         if (!intent.fileArguments.isEmpty())
             dispatchShellFiles(intent.fileArguments);
         if (intent.foreground)
@@ -1129,8 +1106,10 @@ class ApplicationController::Impl {
         const auto intent = shellLaunches.retainUpdate(request);
         // Transport admission checked the cumulative intent before its receipt. Retain
         // accepted paths until helper acknowledgement or normal replay after failure.
-        updates->setRelaunchArguments(
-            update::startupUpdateShellArguments(intent.foreground, intent.fileArguments));
+        if (updates) {
+            updates->setRelaunchArguments(
+                update::startupUpdateShellArguments(intent.foreground, intent.fileArguments));
+        }
     }
 #endif
 
@@ -1498,7 +1477,11 @@ class ApplicationController::Impl {
     }
 
     void finishStartup(std::function<void()> maintenance) {
-        deferredStartup.start({[this] { updates->start(); }, std::move(maintenance),
+        deferredStartup.start({[this] {
+                                   if (updates)
+                                       updates->start();
+                               },
+                               std::move(maintenance),
                                [this] {
                                    if (auto* controller = ensureScreenshotController())
                                        controller->prewarmResources();
@@ -1828,23 +1811,6 @@ class ApplicationController::Impl {
         if (runtimeSession == nullptr) {
             runtimeSession = std::make_unique<presentation::settings::SettingsRuntimeSession>(
                 *settingsRegistry, *settingsBackend);
-#if !SNOW_SHOT_EDITION_MINI
-            using Session = presentation::settings::SettingsRuntimeSession;
-            auto publishSyncState = [this] {
-                runtimeSession->setCloudSettingsSyncState(
-                    {cloudSettingsSync->signedIn(), cloudSettingsSync->enabled(),
-                     cloudSettingsSync->lastSuccessfulSync()});
-            };
-            QObject::connect(cloudSettingsSync.get(), &CloudSettingsSyncService::changed,
-                             runtimeSession.get(), publishSyncState);
-            QObject::connect(runtimeSession.get(), &Session::cloudSettingsSyncEnabledRequested,
-                             cloudSettingsSync.get(), &CloudSettingsSyncService::setEnabled);
-            QObject::connect(runtimeSession.get(), &Session::cloudSettingsSyncRequested,
-                             cloudSettingsSync.get(), &CloudSettingsSyncService::syncNow);
-            QObject::connect(runtimeSession.get(), &Session::cloudSettingsSyncCheckRequested,
-                             cloudSettingsSync.get(), &CloudSettingsSyncService::settingsOpened);
-            publishSyncState();
-#endif
         }
     }
 
@@ -2378,9 +2344,6 @@ class ApplicationController::Impl {
 #endif
 #if SNOW_SHOT_ENABLE_TEXT_TRANSLATION
     translation::TranslationService* translationService = nullptr;
-#endif
-#if !SNOW_SHOT_EDITION_MINI
-    std::unique_ptr<CloudSettingsSyncService> cloudSettingsSync;
 #endif
     std::unique_ptr<ScreenshotOcrRecognitionService> ocrRecognition;
     bool deferSynchronizedOcrModel = false;

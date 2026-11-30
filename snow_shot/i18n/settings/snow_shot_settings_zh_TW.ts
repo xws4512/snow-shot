@@ -2742,10 +2742,6 @@
             <translation>自訂 AI 模型</translation>
         </message>
         <message>
-            <source>Custom DeepL, DeepLX, Baidu, and Youdao-compatible services</source>
-            <translation>自訂相容 DeepL、DeepLX、百度和有道的服務</translation>
-        </message>
-        <message>
             <source>Custom OpenAI-compatible models for translation and image conversion</source>
             <translation>用於翻譯和影像轉換的自訂 OpenAI 相容模型</translation>
         </message>
@@ -3306,6 +3302,10 @@
             <translation>全域快速鍵頁面</translation>
         </message>
         <message>
+            <source>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
+            <translation>支援 Google 翻譯、Microsoft 翻譯工具、LibreTranslate、DeepL、DeepLX、百度和有道</translation>
+        </message>
+        <message>
             <source>Group recognized text before translating</source>
             <translation>翻譯前整理辨識出的文字</translation>
         </message>
@@ -3578,12 +3578,12 @@
             <translation>語言</translation>
         </message>
         <message>
-            <source>Language detection confidence threshold</source>
-            <translation>語言偵測信心度門檻</translation>
+            <source>Language and startup</source>
+            <translation>語言和啟動</translation>
         </message>
         <message>
-            <source>Language, startup and updates</source>
-            <translation>語言、啟動與更新</translation>
+            <source>Language detection confidence threshold</source>
+            <translation>語言偵測信心度門檻</translation>
         </message>
         <message>
             <source>Last used tool</source>
@@ -5262,8 +5262,8 @@
             <translation>開始/暫停/繼續螢幕錄製</translation>
         </message>
         <message>
-            <source>Startup &amp; updates</source>
-            <translation>啟動與更新</translation>
+            <source>Startup</source>
+            <translation>啟動</translation>
         </message>
         <message>
             <source>Stitch images</source>
@@ -6403,6 +6403,10 @@ Unavailable: %2</source>
             <translation>應用程式密鑰</translation>
         </message>
         <message>
+            <source>Azure resource region</source>
+            <translation>Azure 資源區域</translation>
+        </message>
+        <message>
             <source>Baidu</source>
             <translation>百度</translation>
         </message>
@@ -6459,8 +6463,28 @@ Unavailable: %2</source>
             <translation>請輸入完整的 HTTP 或 HTTPS 端點，不含嵌入式認證資訊或片段</translation>
         </message>
         <message>
+            <source>Enter an API key</source>
+            <translation>請輸入 API 金鑰</translation>
+        </message>
+        <message>
+            <source>Enter the Azure resource region using lowercase letters and numbers</source>
+            <translation>請輸入由小寫字母和數字組成的 Azure 資源區域</translation>
+        </message>
+        <message>
+            <source>Google Translate</source>
+            <translation>Google 翻譯</translation>
+        </message>
+        <message>
+            <source>LibreTranslate</source>
+            <translation>LibreTranslate</translation>
+        </message>
+        <message>
             <source>Maximum simultaneous requests for this configuration across translation jobs (1-16)</source>
             <translation>此設定在所有翻譯工作中的最大同時請求數（1-16）</translation>
+        </message>
+        <message>
+            <source>Microsoft Translator</source>
+            <translation>Microsoft 翻譯工具</translation>
         </message>
         <message>
             <source>No translation configurations added</source>
@@ -6473,6 +6497,18 @@ Unavailable: %2</source>
         <message>
             <source>Optional for servers that do not require authentication</source>
             <translation>不需要身分驗證的伺服器可留空</translation>
+        </message>
+        <message>
+            <source>Required for regional or multi-service Azure resources</source>
+            <translation>區域或多服務 Azure 資源必填</translation>
+        </message>
+        <message>
+            <source>Required. Text is sent to Google Cloud Translation.</source>
+            <translation>必填。待翻譯的文字將傳送至 Google Cloud Translation。</translation>
+        </message>
+        <message>
+            <source>Required. Text is sent to Microsoft Translator.</source>
+            <translation>必填。待翻譯的文字將傳送至 Microsoft 翻譯工具。</translation>
         </message>
         <message>
             <source>Save</source>

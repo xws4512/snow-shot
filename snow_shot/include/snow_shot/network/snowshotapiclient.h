@@ -169,7 +169,12 @@ class SnowShotApiClient final : public QObject {
 
     enum class ChatModelsCachePolicy { UseCached, Refresh };
 
-    explicit SnowShotApiClient(QString baseUrl, QObject* parent = nullptr);
+    enum class ServicePolicy { BuiltInAndCustom, CustomOnly };
+    explicit SnowShotApiClient(QString baseUrl, QObject* parent = nullptr,
+                               ServicePolicy servicePolicy = ServicePolicy::BuiltInAndCustom);
+    [[nodiscard]] bool allowsBuiltInServices() const {
+        return m_servicePolicy == ServicePolicy::BuiltInAndCustom;
+    }
     ~SnowShotApiClient() override;
 
     [[nodiscard]] static QString configuredBaseUrl(const QString& savedUrl = {});
@@ -316,6 +321,7 @@ class SnowShotApiClient final : public QObject {
     void rebuildAvailableModels();
     void appendLocalModels(QVector<SnowShotChatModel>& models) const;
     const snow_shot::CustomAiModelConfiguration* customModel(const QString& id) const;
+    const ServicePolicy m_servicePolicy;
     QString m_baseUrl;
     QString m_freeTranslationBaseUrl;
     quint64 m_serverGeneration = 0;

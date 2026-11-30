@@ -720,6 +720,10 @@ so every moment on screen can be expressed clearly and shared easily</source>
             <translation>Ответ распознавания документа слишком велик</translation>
         </message>
         <message>
+            <source>Enter an API key for this provider in Translation services</source>
+            <translation>Введите ключ API для этого поставщика в настройках сервисов перевода</translation>
+        </message>
+        <message>
             <source>Image conversion failed</source>
             <translation>Не удалось преобразовать изображение</translation>
         </message>

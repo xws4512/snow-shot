@@ -21,6 +21,7 @@
 #include "widgets/tag.h"
 
 #include <QApplication>
+#include <algorithm>
 #include <QBuffer>
 #include <QDesktopServices>
 #include <QDir>
@@ -357,21 +358,16 @@ AccountSessionService::Options options() {
     return result;
 }
 
-void accountNavigationIsStandaloneAndFollowsGeneral() {
+void accountNavigationIsAbsent() {
     const auto catalog = settings::buildBuiltInSettingsCatalog();
-    const auto* page = catalog.page(QStringLiteral("account"));
-    require(page && page->kind == settings::SettingsPageKind::Account &&
-                page->route == u"/settings/account",
-            "account is a standalone settings route");
-    bool ordered = false;
+    require(!catalog.page(QStringLiteral("account")), "account route is absent");
     for (const auto& node : catalog.navigation()) {
-        if (const auto* group = std::get_if<settings::SettingsNavigationGroupDefinition>(&node);
-            group && group->id == u"nav.settings")
-            ordered = group->pages.at(0).pageId == u"general" &&
-                      group->pages.at(1).pageId == u"account" &&
-                      group->pages.at(2).pageId == u"general-appearance";
+        if (const auto* group = std::get_if<settings::SettingsNavigationGroupDefinition>(&node)) {
+            require(std::none_of(group->pages.cbegin(), group->pages.cend(),
+                                 [](const auto& page) { return page.pageId == u"account"; }),
+                    "account settings are absent from navigation");
+        }
     }
-    require(ordered, "Account navigation immediately follows General");
 }
 
 void registrationEnforcesPasswordLength() {
@@ -2725,7 +2721,7 @@ int main(int argc, char** argv) {
     reopenedRegistrationPurchaseReturnsToRegistration();
     accountFormsAdvanceOneEditorPerTab();
     captchaImageDprProcesses();
-    accountNavigationIsStandaloneAndFollowsGeneral();
+    accountNavigationIsAbsent();
     registrationEnforcesPasswordLength();
     passwordInputsEnforceMaximumLength();
     registrationReconcilesBeyondExpiryAndClaims();

@@ -640,10 +640,14 @@ QString SnowShotApiClient::configuredBaseUrl(const QString& savedUrl) {
     return normalizedBaseUrl(QStringLiteral(SNOW_SHOT_API_BASE_URL));
 }
 
-SnowShotApiClient::SnowShotApiClient(QString baseUrl, QObject* parent)
-    : QObject(parent), m_baseUrl(normalizedBaseUrl(std::move(baseUrl))),
+SnowShotApiClient::SnowShotApiClient(QString baseUrl, QObject* parent,
+                                     ServicePolicy servicePolicy)
+    : QObject(parent), m_servicePolicy(servicePolicy),
+      m_baseUrl(allowsBuiltInServices() ? normalizedBaseUrl(std::move(baseUrl)) : QString()),
       m_freeTranslationBaseUrl(
-          normalizedBaseUrl(QStringLiteral(SNOW_SHOT_FREE_TRANSLATION_API_BASE_URL))) {
+          allowsBuiltInServices()
+              ? normalizedBaseUrl(QStringLiteral(SNOW_SHOT_FREE_TRANSLATION_API_BASE_URL))
+              : QString()) {
     m_builtinChatClock.start();
     m_builtinChatTimer = new QTimer(this);
     m_builtinChatTimer->setSingleShot(true);
@@ -665,6 +669,8 @@ SnowShotApiClient::~SnowShotApiClient() {
 }
 
 bool SnowShotApiClient::setBaseUrl(const QString& baseUrl) {
+    if (!allowsBuiltInServices())
+        return false;
     const auto normalized = snow_shot::normalizedServerUrl(baseUrl);
     if (!normalized || normalized->isEmpty())
         return false;
@@ -688,7 +694,7 @@ bool SnowShotApiClient::setBaseUrl(const QString& baseUrl) {
 
 void SnowShotApiClient::setAccountAccessToken(const QByteArray& accessToken,
                                               bool sameAccountRefresh) {
-    if (m_accountAccessToken == accessToken)
+    if (!allowsBuiltInServices() || m_accountAccessToken == accessToken)
         return;
     const auto previousToken = m_accountAccessToken;
     m_accountAccessToken = accessToken;
@@ -2678,10 +2684,21 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
         return;
     }
     const auto config = *configuration;
+    const bool google = config.provider == snow_shot::googleTranslationProvider;
+    const bool microsoft = config.provider == snow_shot::microsoftTranslationProvider;
+    if ((google || microsoft) && config.apiKey.isEmpty()) {
+        SnowShotTranslationResult result;
+        result.error = tr("Enter an API key for this provider in Translation services");
+        finishTranslation(token, result);
+        return;
+    }
     const QByteArray body = snow_shot::text_translation::body(
         config, state->translationInput, QUuid::createUuid().toString(QUuid::WithoutBraces),
         QString::number(QDateTime::currentSecsSinceEpoch()));
-    if (body.isEmpty() || body.size() > kMaximumChatRequestBytes) {
+    // Cloud Translation Basic accepts requests up to 100 KB, including the JSON body.
+    const qsizetype bodyLimit = google ? 100'000 : kMaximumChatRequestBytes;
+    if (body.isEmpty() || body.size() > bodyLimit ||
+        (microsoft && state->translationInput.text.size() > 50'000)) {
         SnowShotTranslationResult result;
         result.error = body.isEmpty()
                            ? tr("This service does not support the selected language combination")
@@ -2689,7 +2706,7 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
         finishTranslation(token, result);
         return;
     }
-    QNetworkRequest request(QUrl(config.endpoint));
+    QNetworkRequest request(snow_shot::text_translation::endpoint(config, state->translationInput));
     QHttp1Configuration http1;
     http1.setNumberOfConnectionsPerHost(16);
     request.setHttp1Configuration(http1);
@@ -2697,10 +2714,18 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
                          QNetworkRequest::SameOriginRedirectPolicy);
     request.setHeader(
         QNetworkRequest::ContentTypeHeader,
-        (config.provider == QStringLiteral("deepl") || config.provider == QStringLiteral("deeplx"))
+        (google || microsoft || config.provider == snow_shot::libreTranslationProvider ||
+         config.provider == QStringLiteral("deepl") || config.provider == QStringLiteral("deeplx"))
             ? QStringLiteral("application/json")
             : QStringLiteral("application/x-www-form-urlencoded"));
     request.setRawHeader("Accept", "application/json");
+    if (google)
+        request.setRawHeader("x-goog-api-key", config.apiKey.toUtf8());
+    if (microsoft) {
+        request.setRawHeader("Ocp-Apim-Subscription-Key", config.apiKey.toUtf8());
+        if (!config.applicationId.isEmpty())
+            request.setRawHeader("Ocp-Apim-Subscription-Region", config.applicationId.toUtf8());
+    }
     if (config.provider == QStringLiteral("deepl") && !config.apiKey.isEmpty())
         request.setRawHeader("Authorization", "DeepL-Auth-Key " + config.apiKey.toUtf8());
     if (config.provider == QStringLiteral("deeplx") && !config.apiKey.isEmpty())

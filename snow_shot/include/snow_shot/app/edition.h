@@ -42,6 +42,7 @@ inline constexpr bool latexRecognition = SNOW_SHOT_ENABLE_LATEX_RECOGNITION != 0
 inline constexpr bool textTranslation = SNOW_SHOT_ENABLE_TEXT_TRANSLATION != 0;
 inline constexpr bool apiConfiguration = SNOW_SHOT_ENABLE_API_CONFIGURATION != 0;
 inline constexpr bool extendedFeatures = SNOW_SHOT_ENABLE_EXTENDED_FEATURES != 0;
+inline constexpr bool upstreamUpdates = false;
 
 [[nodiscard]] inline QString productName() {
     return isMini ? QCoreApplication::translate("EditionMetadata", "Snow Shot Mini")

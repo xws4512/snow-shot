@@ -4,12 +4,34 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QMetaType>
+#include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
 #include <QUuid>
 #include <QVector>
 
 namespace snow_shot {
+inline const QString googleTranslationProvider = QStringLiteral("google");
+inline const QString googleTranslationEndpoint =
+    QStringLiteral("https://translation.googleapis.com/language/translate/v2");
+inline const QString microsoftTranslationProvider = QStringLiteral("microsoft");
+inline const QString microsoftTranslationEndpoint =
+    QStringLiteral("https://api.cognitive.microsofttranslator.com/translate");
+inline const QString libreTranslationProvider = QStringLiteral("libretranslate");
+
+inline QString fixedTranslationEndpoint(const QString& provider) {
+    if (provider == googleTranslationProvider)
+        return googleTranslationEndpoint;
+    if (provider == microsoftTranslationProvider)
+        return microsoftTranslationEndpoint;
+    return {};
+}
+
+inline bool validMicrosoftTranslationRegion(const QString& region) {
+    static const QRegularExpression pattern(QStringLiteral("\\A[a-z0-9]+\\z"));
+    return region.isEmpty() || pattern.match(region).hasMatch();
+}
+
 struct TextTranslationConfiguration {
     QString id;
     QString name;
@@ -75,10 +97,17 @@ inline TextTranslationConfigurations textTranslationConfigurationsFromJson(const
         const bool providerValid = value.provider == QStringLiteral("deepl") ||
                                    value.provider == QStringLiteral("deeplx") ||
                                    value.provider == QStringLiteral("baidu") ||
-                                   value.provider == QStringLiteral("youdao");
+                                   value.provider == QStringLiteral("youdao") ||
+                                   value.provider == googleTranslationProvider ||
+                                   value.provider == microsoftTranslationProvider ||
+                                   value.provider == libreTranslationProvider;
+        const QString fixedEndpoint = fixedTranslationEndpoint(value.provider);
         if (!typesValid || !providerValid || QUuid(value.id).isNull() ||
             QUuid(value.id).toString(QUuid::WithoutBraces) != value.id || value.name.isEmpty() ||
             !validTranslationEndpoint(value.endpoint) || concurrency < 1 || concurrency > 16 ||
+            (!fixedEndpoint.isEmpty() && value.endpoint != fixedEndpoint) ||
+            (value.provider == microsoftTranslationProvider &&
+             !validMicrosoftTranslationRegion(value.applicationId)) ||
             value.apiKey.contains(u'\r') || value.apiKey.contains(u'\n') ||
             ids.contains(value.id) || names.contains(value.name.toCaseFolded())) {
             allValid = false;

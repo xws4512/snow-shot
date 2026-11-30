@@ -2742,10 +2742,6 @@
             <translation>Custom AI models</translation>
         </message>
         <message>
-            <source>Custom DeepL, DeepLX, Baidu, and Youdao-compatible services</source>
-            <translation>Custom DeepL, DeepLX, Baidu, and Youdao-compatible services</translation>
-        </message>
-        <message>
             <source>Custom OpenAI-compatible models for translation and image conversion</source>
             <translation>Custom OpenAI-compatible models for translation and image conversion</translation>
         </message>
@@ -3306,6 +3302,10 @@
             <translation>Global shortcuts page</translation>
         </message>
         <message>
+            <source>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
+            <translation>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</translation>
+        </message>
+        <message>
             <source>Group recognized text before translating</source>
             <translation>Group recognized text before translating</translation>
         </message>
@@ -3578,12 +3578,12 @@
             <translation>Language</translation>
         </message>
         <message>
-            <source>Language detection confidence threshold</source>
-            <translation>Language detection confidence threshold</translation>
+            <source>Language and startup</source>
+            <translation>Language and startup</translation>
         </message>
         <message>
-            <source>Language, startup and updates</source>
-            <translation>Language, startup and updates</translation>
+            <source>Language detection confidence threshold</source>
+            <translation>Language detection confidence threshold</translation>
         </message>
         <message>
             <source>Last used tool</source>
@@ -5262,8 +5262,8 @@
             <translation>Start/pause/resume recording</translation>
         </message>
         <message>
-            <source>Startup &amp; updates</source>
-            <translation>Startup &amp; updates</translation>
+            <source>Startup</source>
+            <translation>Startup</translation>
         </message>
         <message>
             <source>Stitch images</source>
@@ -6403,6 +6403,10 @@ Unavailable: %2</translation>
             <translation>Application secret</translation>
         </message>
         <message>
+            <source>Azure resource region</source>
+            <translation>Azure resource region</translation>
+        </message>
+        <message>
             <source>Baidu</source>
             <translation>Baidu</translation>
         </message>
@@ -6459,8 +6463,28 @@ Unavailable: %2</translation>
             <translation>Enter a full HTTP or HTTPS endpoint without embedded credentials or a fragment</translation>
         </message>
         <message>
+            <source>Enter an API key</source>
+            <translation>Enter an API key</translation>
+        </message>
+        <message>
+            <source>Enter the Azure resource region using lowercase letters and numbers</source>
+            <translation>Enter the Azure resource region using lowercase letters and numbers</translation>
+        </message>
+        <message>
+            <source>Google Translate</source>
+            <translation>Google Translate</translation>
+        </message>
+        <message>
+            <source>LibreTranslate</source>
+            <translation>LibreTranslate</translation>
+        </message>
+        <message>
             <source>Maximum simultaneous requests for this configuration across translation jobs (1-16)</source>
             <translation>Maximum simultaneous requests for this configuration across translation jobs (1-16)</translation>
+        </message>
+        <message>
+            <source>Microsoft Translator</source>
+            <translation>Microsoft Translator</translation>
         </message>
         <message>
             <source>No translation configurations added</source>
@@ -6473,6 +6497,18 @@ Unavailable: %2</translation>
         <message>
             <source>Optional for servers that do not require authentication</source>
             <translation>Optional for servers that do not require authentication</translation>
+        </message>
+        <message>
+            <source>Required for regional or multi-service Azure resources</source>
+            <translation>Required for regional or multi-service Azure resources</translation>
+        </message>
+        <message>
+            <source>Required. Text is sent to Google Cloud Translation.</source>
+            <translation>Required. Text is sent to Google Cloud Translation.</translation>
+        </message>
+        <message>
+            <source>Required. Text is sent to Microsoft Translator.</source>
+            <translation>Required. Text is sent to Microsoft Translator.</translation>
         </message>
         <message>
             <source>Save</source>

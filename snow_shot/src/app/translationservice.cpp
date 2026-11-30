@@ -90,7 +90,7 @@ TranslationService::TranslationService(SnowShotApiClient& client,
             [this](const QString& key, const QJsonValue&) {
                 if (m_client == nullptr || m_settings == nullptr)
                     return;
-                if (key == serverKey) {
+                if (key == serverKey && m_client->allowsBuiltInServices()) {
                     static_cast<void>(m_client->setBaseUrl(SnowShotApiClient::configuredBaseUrl(
                         m_settings->value(serverKey).toString())));
                 } else if (key == customKey) {
@@ -234,10 +234,13 @@ void TranslationService::publishModels(bool resolveSelection) {
     m_models.removeIf([](const auto& model) {
         return model.id == freeTranslationId || model.id == fastTranslationId;
     });
-    m_models.prepend({freeTranslationId, tr("Free translation"), false, freeTranslationId, false});
-    if (m_fastAvailable)
-        m_models.insert(
-            1, {fastTranslationId, tr("Fast Translation"), false, fastTranslationId, false});
+    if (m_client->allowsBuiltInServices()) {
+        m_models.prepend(
+            {freeTranslationId, tr("Free translation"), false, freeTranslationId, false});
+        if (m_fastAvailable)
+            m_models.insert(
+                1, {fastTranslationId, tr("Fast Translation"), false, fastTranslationId, false});
+    }
     // Select renders a header for each contiguous group. Keep custom and server general
     // models together while preserving their order within each translation category.
     std::stable_partition(m_models.begin(), m_models.end(), [](const auto& model) {
@@ -262,8 +265,12 @@ void TranslationService::publishModels(bool resolveSelection) {
                               (m_models.at(index).id == freeTranslationId ||
                                m_client->isCustomModel(m_models.at(index).id) ||
                                m_client->isTextTranslation(m_models.at(index).id));
-    if (!unresolvedLegacy && (resolveSelection || missingCustom || localDefault) &&
-        (index >= 0 || missingCustom)) {
+    const bool disabledBuiltIn =
+        !m_client->allowsBuiltInServices() && !selectedModel.isEmpty() &&
+        !m_client->isCustomModel(selectedModel) && !m_client->isTextTranslation(selectedModel);
+    if (disabledBuiltIn ||
+        (!unresolvedLegacy && (resolveSelection || missingCustom || localDefault) &&
+         (index >= 0 || missingCustom))) {
         const QString resolved = index >= 0 ? m_models.at(index).id : QString();
         if (resolved != selectedModel && m_settings != nullptr) {
             if (!writePreferences({{modelKey, resolved}}, reason).has_value())
@@ -277,6 +284,11 @@ void TranslationService::publishModels(bool resolveSelection) {
 void TranslationService::refreshModels(bool force) {
     if (m_client == nullptr)
         return;
+    if (!m_client->allowsBuiltInServices()) {
+        m_catalogAttempted = true;
+        publishModels(true);
+        return;
+    }
     const bool refreshChat = m_modelsToken == 0;
     if (refreshChat) {
         m_catalogAttempted = true;
@@ -299,7 +311,8 @@ void TranslationService::refreshModels(bool force) {
 }
 
 bool TranslationService::refreshFastCatalog(bool force) {
-    if (!m_client || m_fastCatalogToken != 0 || (m_fastCatalogConfirmed && !force))
+    if (!m_client || !m_client->allowsBuiltInServices() || m_fastCatalogToken != 0 ||
+        (m_fastCatalogConfirmed && !force))
         return false;
     m_fastCatalogAttempted = true;
     m_fastCatalogToken =

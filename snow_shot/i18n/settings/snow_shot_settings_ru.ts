@@ -2742,10 +2742,6 @@
             <translation>Пользовательские модели ИИ</translation>
         </message>
         <message>
-            <source>Custom DeepL, DeepLX, Baidu, and Youdao-compatible services</source>
-            <translation>Пользовательские сервисы, совместимые с DeepL, DeepLX, Baidu и Youdao</translation>
-        </message>
-        <message>
             <source>Custom OpenAI-compatible models for translation and image conversion</source>
             <translation>Пользовательские модели, совместимые с OpenAI, для перевода и преобразования изображений</translation>
         </message>
@@ -3306,6 +3302,10 @@
             <translation>Страница глобальных горячих клавиш</translation>
         </message>
         <message>
+            <source>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
+            <translation>Google Переводчик, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu и Youdao</translation>
+        </message>
+        <message>
             <source>Group recognized text before translating</source>
             <translation>Группировать распознанный текст перед переводом</translation>
         </message>
@@ -3578,12 +3578,12 @@
             <translation>Язык</translation>
         </message>
         <message>
-            <source>Language detection confidence threshold</source>
-            <translation>Порог достоверности определения языка</translation>
+            <source>Language and startup</source>
+            <translation>Язык и запуск</translation>
         </message>
         <message>
-            <source>Language, startup and updates</source>
-            <translation>Язык, запуск и обновления</translation>
+            <source>Language detection confidence threshold</source>
+            <translation>Порог достоверности определения языка</translation>
         </message>
         <message>
             <source>Last used tool</source>
@@ -5262,8 +5262,8 @@
             <translation>Начать/приостановить/продолжить запись</translation>
         </message>
         <message>
-            <source>Startup &amp; updates</source>
-            <translation>Запуск и обновления</translation>
+            <source>Startup</source>
+            <translation>Запуск</translation>
         </message>
         <message>
             <source>Stitch images</source>
@@ -6403,6 +6403,10 @@ Unavailable: %2</source>
             <translation>Секрет приложения</translation>
         </message>
         <message>
+            <source>Azure resource region</source>
+            <translation>Регион ресурса Azure</translation>
+        </message>
+        <message>
             <source>Baidu</source>
             <translation>Baidu</translation>
         </message>
@@ -6459,8 +6463,28 @@ Unavailable: %2</source>
             <translation>Укажите полный адрес HTTP или HTTPS без встроенных учётных данных и фрагмента</translation>
         </message>
         <message>
+            <source>Enter an API key</source>
+            <translation>Введите ключ API</translation>
+        </message>
+        <message>
+            <source>Enter the Azure resource region using lowercase letters and numbers</source>
+            <translation>Введите регион ресурса Azure строчными буквами и цифрами</translation>
+        </message>
+        <message>
+            <source>Google Translate</source>
+            <translation>Google Переводчик</translation>
+        </message>
+        <message>
+            <source>LibreTranslate</source>
+            <translation>LibreTranslate</translation>
+        </message>
+        <message>
             <source>Maximum simultaneous requests for this configuration across translation jobs (1-16)</source>
             <translation>Максимальное число одновременных запросов для этой конфигурации во всех задачах перевода (1–16)</translation>
+        </message>
+        <message>
+            <source>Microsoft Translator</source>
+            <translation>Microsoft Translator</translation>
         </message>
         <message>
             <source>No translation configurations added</source>
@@ -6473,6 +6497,18 @@ Unavailable: %2</source>
         <message>
             <source>Optional for servers that do not require authentication</source>
             <translation>Необязательно для серверов без проверки подлинности</translation>
+        </message>
+        <message>
+            <source>Required for regional or multi-service Azure resources</source>
+            <translation>Обязательно для регионального или многосервисного ресурса Azure</translation>
+        </message>
+        <message>
+            <source>Required. Text is sent to Google Cloud Translation.</source>
+            <translation>Обязательно. Текст отправляется в Google Cloud Translation.</translation>
+        </message>
+        <message>
+            <source>Required. Text is sent to Microsoft Translator.</source>
+            <translation>Обязательно. Текст отправляется в Microsoft Translator.</translation>
         </message>
         <message>
             <source>Save</source>
