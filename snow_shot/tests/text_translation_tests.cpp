@@ -160,7 +160,7 @@ void googleWebProtocol() {
         {}, QStringLiteral("auto"), QStringLiteral("zh-Hant"), input, {}};
 
     const auto url = text_translation::endpoint(web, request);
-    require(url.scheme() == u"https" && url.host() == u"translate.google.com" &&
+    require(url.scheme() == u"https" && url.host() == u"translate.google.com.hk" &&
                 QUrlQuery(url).queryItemValue(QStringLiteral("rpcids")) == u"MkEWBc",
             "Google Web uses the fixed HTTPS web endpoint");
     const auto body = text_translation::body(web, request, {}, {});
@@ -208,6 +208,10 @@ void googleWebProtocol() {
             "Google Web rejects error pages and missing translation payloads");
     require(text_translation::googleWebVerificationRequired(
                 QUrl(QStringLiteral("https://www.google.com/sorry/index?continue=translate"))) &&
+                text_translation::googleWebVerificationRequired(
+                    QUrl(QStringLiteral("https://www.google.com.hk/sorry/index?continue=translate"))) &&
+                text_translation::googleWebVerificationRequired(
+                    url.resolved(QUrl(QStringLiteral("/sorry/index")))) &&
                 !text_translation::googleWebVerificationRequired(
                     QUrl(QStringLiteral("https://consent.google.com/"))),
             "Google Web recognizes a verification redirect without following it");
@@ -217,6 +221,13 @@ void googleWebProtocol() {
                                                  &valid) == TextTranslationConfigurations{web} &&
                 valid,
             "Google Web settings round-trip without credentials");
+    auto legacy = web;
+    legacy.endpoint =
+        QStringLiteral("https://translate.google.com/_/TranslateWebserverUi/data/batchexecute");
+    require(textTranslationConfigurationsFromJson(textTranslationConfigurationsToJson({legacy}),
+                                                 &valid) == TextTranslationConfigurations{web} &&
+                valid,
+            "Google Web settings migrate the previous endpoint while preserving the service");
     web.endpoint = QStringLiteral("https://example.com/translate");
     require(textTranslationConfigurationsFromJson(textTranslationConfigurationsToJson({web}),
                                                  &valid).isEmpty() &&

@@ -13,7 +13,9 @@ inline const QString googleWebRpcId = QStringLiteral("MkEWBc");
 inline constexpr qsizetype googleWebTextLimit = 5'000;
 
 inline bool googleWebVerificationRequired(const QUrl& redirect) {
-    return (redirect.host() == u"www.google.com" || redirect.host() == u"translate.google.com") &&
+    const auto host = redirect.host();
+    return (host == u"www.google.com" || host == u"translate.google.com" ||
+            host == u"www.google.com.hk" || host == u"translate.google.com.hk") &&
            redirect.path() == u"/sorry/index";
 }
 

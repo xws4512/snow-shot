@@ -16,7 +16,7 @@ inline const QString googleTranslationEndpoint =
     QStringLiteral("https://translation.googleapis.com/language/translate/v2");
 inline const QString googleWebTranslationProvider = QStringLiteral("google-web");
 inline const QString googleWebTranslationEndpoint =
-    QStringLiteral("https://translate.google.com/_/TranslateWebserverUi/data/batchexecute");
+    QStringLiteral("https://translate.google.com.hk/_/TranslateWebserverUi/data/batchexecute");
 inline const QString microsoftTranslationProvider = QStringLiteral("microsoft");
 inline const QString microsoftTranslationEndpoint =
     QStringLiteral("https://api.cognitive.microsofttranslator.com/translate");
@@ -99,6 +99,11 @@ inline TextTranslationConfigurations textTranslationConfigurationsFromJson(const
             object.value(QStringLiteral("api_key")).toString().trimmed(),
             object.value(QStringLiteral("application_id")).toString().trimmed(),
             concurrency};
+        if (value.provider == googleWebTranslationProvider &&
+            value.endpoint ==
+                u"https://translate.google.com/_/TranslateWebserverUi/data/batchexecute") {
+            value.endpoint = googleWebTranslationEndpoint;
+        }
         const bool providerValid = value.provider == QStringLiteral("deepl") ||
                                    value.provider == QStringLiteral("deeplx") ||
                                    value.provider == QStringLiteral("baidu") ||
