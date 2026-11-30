@@ -2772,6 +2772,11 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
                 result.httpStatus = 429;
             if (response->tooLarge()) {
                 result.error = tr("The translation response is too large");
+            } else if (provider == snow_shot::googleWebTranslationProvider &&
+                       snow_shot::text_translation::googleWebVerificationRequired(
+                           pending->reply->attribute(QNetworkRequest::RedirectionTargetAttribute)
+                               .toUrl())) {
+                result.error = tr("Google Translate (Web) requires browser verification");
             } else if (pending->reply->error() != QNetworkReply::NoError ||
                        result.httpStatus >= 400 || !parsed.code.isEmpty() ||
                        (provider == snow_shot::googleWebTranslationProvider &&

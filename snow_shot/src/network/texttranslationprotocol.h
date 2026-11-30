@@ -12,6 +12,11 @@ namespace snow_shot::text_translation {
 inline const QString googleWebRpcId = QStringLiteral("MkEWBc");
 inline constexpr qsizetype googleWebTextLimit = 5'000;
 
+inline bool googleWebVerificationRequired(const QUrl& redirect) {
+    return (redirect.host() == u"www.google.com" || redirect.host() == u"translate.google.com") &&
+           redirect.path() == u"/sorry/index";
+}
+
 inline std::optional<QString> language(const QString& provider, const QString& code, bool target) {
     const bool googleWeb = provider == googleWebTranslationProvider;
     const bool google = googleWeb || provider == googleTranslationProvider;

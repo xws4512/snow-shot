@@ -206,6 +206,11 @@ void googleWebProtocol() {
     require(!text_translation::parse(web.provider, "<html>Unavailable</html>").valid &&
                 !empty.valid,
             "Google Web rejects error pages and missing translation payloads");
+    require(text_translation::googleWebVerificationRequired(
+                QUrl(QStringLiteral("https://www.google.com/sorry/index?continue=translate"))) &&
+                !text_translation::googleWebVerificationRequired(
+                    QUrl(QStringLiteral("https://consent.google.com/"))),
+            "Google Web recognizes a verification redirect without following it");
 
     bool valid = false;
     require(textTranslationConfigurationsFromJson(textTranslationConfigurationsToJson({web}),

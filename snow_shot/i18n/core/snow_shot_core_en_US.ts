@@ -724,6 +724,10 @@ so every moment on screen can be expressed clearly and shared easily</translatio
             <translation>Enter an API key for this provider in Translation services</translation>
         </message>
         <message>
+            <source>Google Translate (Web) requires browser verification</source>
+            <translation>Google Translate (Web) requires browser verification</translation>
+        </message>
+        <message>
             <source>Image conversion failed</source>
             <translation>Image conversion failed</translation>
         </message>

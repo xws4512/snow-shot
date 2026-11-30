@@ -724,6 +724,10 @@ so every moment on screen can be expressed clearly and shared easily</source>
             <translation>请在「翻译服务」中填写此服务的 API 密钥</translation>
         </message>
         <message>
+            <source>Google Translate (Web) requires browser verification</source>
+            <translation>谷歌翻译（网页端）要求在浏览器中完成验证</translation>
+        </message>
+        <message>
             <source>Image conversion failed</source>
             <translation>图像转换失败</translation>
         </message>
