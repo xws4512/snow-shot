@@ -21,7 +21,7 @@ jobs:
       - name: Check out the requested Snow Shot revision
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 26a081feb2ff4de1a2527c633aa91be3483d8cf9
+          ref: ffc4ddd2c5b9c6ac6f4be2e93742c69de37f4bc5
           submodules: recursive
           persist-credentials: false
       - name: Prepare CMake and NSIS
@@ -161,8 +161,8 @@ jobs:
         id: package
         run: |
           $actualRevision = (git rev-parse HEAD).Trim()
-          if ($actualRevision -ne '26a081feb2ff4de1a2527c633aa91be3483d8cf9') { throw 'Unexpected source revision' }
-          ./scripts/package-snow-shot.ps1 -Architecture x64 -Parallelism 4
+          if ($actualRevision -ne 'ffc4ddd2c5b9c6ac6f4be2e93742c69de37f4bc5') { throw 'Unexpected source revision' }
+          ./scripts/package-snow-shot.ps1 -Architecture x64 -Parallelism 4 -SkipMiniAndStore
       - name: Verify the offline Windows installer
         id: verify-offline
         if: ${{ !cancelled() && steps.package.outcome != 'skipped' }}
@@ -186,13 +186,30 @@ jobs:
         if: ${{ !cancelled() && steps.verify-offline.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: snow-shot-windows-x64-offline-26a081f
+          name: snow-shot-windows-x64-offline-google-hk-ffc4ddd
           path: |
             build/snow-shot-msvc-release/snow-shot-*-windows-x64-offline.exe
             build/snow-shot-msvc-release/snow-shot-*-windows-x64-offline.exe.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+      - name: Run the existing text translation unit tests
+        run: |
+          . ./scripts/snow-build-environment.ps1
+          Set-SnowBuildEnvironment -Preset 'snow-shot-msvc-release' | Out-Null
+          $output = 'build/snow-shot-msvc-release'
+          & cmake -S . -B $output -DSNOW_APPS_BUILD_TESTS:BOOL=ON -DSNOW_SHOT_BUILD_TESTS:BOOL=ON
+          if ($LASTEXITCODE -ne 0) { throw 'Text translation test configuration failed' }
+          & cmake --build $output --config Release --target snow-shot-text-translation-tests --parallel 4
+          if ($LASTEXITCODE -ne 0) { throw 'Text translation test build failed' }
+          & ctest --test-dir $output -C Release --output-on-failure --tests-regex '^snow-shot-text-translation-tests        if: ${{ failure() && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: build/snow-shot-msvc-release/cargo
+          key: snow-shot-26a081f-windows-x64-rust-1.97.1-target-v1
+ --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw 'Text translation tests failed' }
       - name: Retain Rust build outputs if packaging fails
         if: ${{ failure() && steps.cargo-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
