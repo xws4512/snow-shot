@@ -118,6 +118,7 @@ jobs:
           Write-Host ($stamp | ConvertTo-Json -Depth 4)
           $validated = Resolve-SnowQtDir -Qt6Dir $dir -Preset 'snow-shot-msvc-release'
           "SNOW_QT_STATIC_DIR=$validated" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "Qt6_DIR=$validated" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Build and validate the NSIS installer
         run: |
           $actualRevision = (git rev-parse HEAD).Trim()
