@@ -3302,8 +3302,8 @@
             <translation>全局快捷键页面</translation>
         </message>
         <message>
-            <source>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
-            <translation>支持谷歌翻译、微软翻译、LibreTranslate、DeepL、DeepLX、百度和有道</translation>
+            <source>Google Translate (Cloud and Web), Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
+            <translation>支持谷歌翻译（云 API 和网页端）、微软翻译、LibreTranslate、DeepL、DeepLX、百度和有道</translation>
         </message>
         <message>
             <source>Group recognized text before translating</source>
@@ -6475,6 +6475,10 @@ Unavailable: %2</source>
             <translation>谷歌翻译</translation>
         </message>
         <message>
+            <source>Google Translate (Web)</source>
+            <translation>谷歌翻译（网页端）</translation>
+        </message>
+        <message>
             <source>LibreTranslate</source>
             <translation>LibreTranslate</translation>
         </message>
@@ -6513,6 +6517,10 @@ Unavailable: %2</source>
         <message>
             <source>Save</source>
             <translation>保存</translation>
+        </message>
+        <message>
+            <source>Sends text to Google Translate without an API key.</source>
+            <translation>将文本发送到谷歌翻译，无需 API 密钥。</translation>
         </message>
         <message>
             <source>Service format</source>

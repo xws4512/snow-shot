@@ -42,6 +42,7 @@
 
 Open **Settings → Translation services & AI models → Translation services → Add configuration**. Select the service in the Translation window or in screenshot translation settings. Build the fork to use these options.
 
+- **Google Translate (Web)** uses Google's web translation service without an API key and returns results in Snow Shot, including screenshot translation overlays. Google can rate-limit this unofficial integration.
 - **Google Translate** uses Cloud Translation Basic v2. Enter an API key from a Google Cloud project with Cloud Translation enabled.
 - **Microsoft Translator** uses Azure Translator v3. The F0 tier is available. Enter your API key and, for regional or multi-service resources, your Azure region such as `eastus2`.
 - **LibreTranslate** supports self-hosted endpoints such as `http://nas.local:5000/translate`. Leave the API key empty if your instance requires no authentication. Available languages depend on the installed models.

@@ -2685,6 +2685,7 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
     }
     const auto config = *configuration;
     const bool google = config.provider == snow_shot::googleTranslationProvider;
+    const bool googleWeb = config.provider == snow_shot::googleWebTranslationProvider;
     const bool microsoft = config.provider == snow_shot::microsoftTranslationProvider;
     if ((google || microsoft) && config.apiKey.isEmpty()) {
         SnowShotTranslationResult result;
@@ -2698,6 +2699,8 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
     // Cloud Translation Basic accepts requests up to 100 KB, including the JSON body.
     const qsizetype bodyLimit = google ? 100'000 : kMaximumChatRequestBytes;
     if (body.isEmpty() || body.size() > bodyLimit ||
+        (googleWeb &&
+         state->translationInput.text.size() > snow_shot::text_translation::googleWebTextLimit) ||
         (microsoft && state->translationInput.text.size() > 50'000)) {
         SnowShotTranslationResult result;
         result.error = body.isEmpty()
@@ -2711,14 +2714,22 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
     http1.setNumberOfConnectionsPerHost(16);
     request.setHttp1Configuration(http1);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                         QNetworkRequest::SameOriginRedirectPolicy);
+                         googleWeb ? QNetworkRequest::ManualRedirectPolicy
+                                   : QNetworkRequest::SameOriginRedirectPolicy);
+    if (googleWeb) {
+        request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+        request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+        request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute,
+                             QNetworkRequest::Manual);
+    }
     request.setHeader(
         QNetworkRequest::ContentTypeHeader,
         (google || microsoft || config.provider == snow_shot::libreTranslationProvider ||
          config.provider == QStringLiteral("deepl") || config.provider == QStringLiteral("deeplx"))
             ? QStringLiteral("application/json")
             : QStringLiteral("application/x-www-form-urlencoded"));
-    request.setRawHeader("Accept", "application/json");
+    if (!googleWeb)
+        request.setRawHeader("Accept", "application/json");
     if (google)
         request.setRawHeader("x-goog-api-key", config.apiKey.toUtf8());
     if (microsoft) {
@@ -2762,7 +2773,9 @@ void SnowShotApiClient::startTextTranslation(RequestToken token) {
             if (response->tooLarge()) {
                 result.error = tr("The translation response is too large");
             } else if (pending->reply->error() != QNetworkReply::NoError ||
-                       result.httpStatus >= 400 || !parsed.code.isEmpty()) {
+                       result.httpStatus >= 400 || !parsed.code.isEmpty() ||
+                       (provider == snow_shot::googleWebTranslationProvider &&
+                        result.httpStatus != 200)) {
                 // Do not surface arbitrary gateway bodies, URLs, or credentials in errors.
                 result.error = tr("Translation service request failed (HTTP %1, code %2)")
                                    .arg(result.httpStatus)

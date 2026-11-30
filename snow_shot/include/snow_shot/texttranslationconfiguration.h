@@ -14,6 +14,9 @@ namespace snow_shot {
 inline const QString googleTranslationProvider = QStringLiteral("google");
 inline const QString googleTranslationEndpoint =
     QStringLiteral("https://translation.googleapis.com/language/translate/v2");
+inline const QString googleWebTranslationProvider = QStringLiteral("google-web");
+inline const QString googleWebTranslationEndpoint =
+    QStringLiteral("https://translate.google.com/_/TranslateWebserverUi/data/batchexecute");
 inline const QString microsoftTranslationProvider = QStringLiteral("microsoft");
 inline const QString microsoftTranslationEndpoint =
     QStringLiteral("https://api.cognitive.microsofttranslator.com/translate");
@@ -22,6 +25,8 @@ inline const QString libreTranslationProvider = QStringLiteral("libretranslate")
 inline QString fixedTranslationEndpoint(const QString& provider) {
     if (provider == googleTranslationProvider)
         return googleTranslationEndpoint;
+    if (provider == googleWebTranslationProvider)
+        return googleWebTranslationEndpoint;
     if (provider == microsoftTranslationProvider)
         return microsoftTranslationEndpoint;
     return {};
@@ -99,6 +104,7 @@ inline TextTranslationConfigurations textTranslationConfigurationsFromJson(const
                                    value.provider == QStringLiteral("baidu") ||
                                    value.provider == QStringLiteral("youdao") ||
                                    value.provider == googleTranslationProvider ||
+                                   value.provider == googleWebTranslationProvider ||
                                    value.provider == microsoftTranslationProvider ||
                                    value.provider == libreTranslationProvider;
         const QString fixedEndpoint = fixedTranslationEndpoint(value.provider);
@@ -106,6 +112,8 @@ inline TextTranslationConfigurations textTranslationConfigurationsFromJson(const
             QUuid(value.id).toString(QUuid::WithoutBraces) != value.id || value.name.isEmpty() ||
             !validTranslationEndpoint(value.endpoint) || concurrency < 1 || concurrency > 16 ||
             (!fixedEndpoint.isEmpty() && value.endpoint != fixedEndpoint) ||
+            (value.provider == googleWebTranslationProvider &&
+             (!value.apiKey.isEmpty() || !value.applicationId.isEmpty())) ||
             (value.provider == microsoftTranslationProvider &&
              !validMicrosoftTranslationRegion(value.applicationId)) ||
             value.apiKey.contains(u'\r') || value.apiKey.contains(u'\n') ||

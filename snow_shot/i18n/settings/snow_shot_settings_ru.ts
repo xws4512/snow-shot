@@ -3302,8 +3302,8 @@
             <translation>Страница глобальных горячих клавиш</translation>
         </message>
         <message>
-            <source>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
-            <translation>Google Переводчик, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu и Youdao</translation>
+            <source>Google Translate (Cloud and Web), Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
+            <translation>Google Переводчик (облачный API и веб), Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu и Youdao</translation>
         </message>
         <message>
             <source>Group recognized text before translating</source>
@@ -6475,6 +6475,10 @@ Unavailable: %2</source>
             <translation>Google Переводчик</translation>
         </message>
         <message>
+            <source>Google Translate (Web)</source>
+            <translation>Google Переводчик (веб)</translation>
+        </message>
+        <message>
             <source>LibreTranslate</source>
             <translation>LibreTranslate</translation>
         </message>
@@ -6513,6 +6517,10 @@ Unavailable: %2</source>
         <message>
             <source>Save</source>
             <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Sends text to Google Translate without an API key.</source>
+            <translation>Отправляет текст в Google Переводчик без ключа API.</translation>
         </message>
         <message>
             <source>Service format</source>
