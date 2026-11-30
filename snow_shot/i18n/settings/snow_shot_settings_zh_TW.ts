@@ -3302,8 +3302,8 @@
             <translation>全域快速鍵頁面</translation>
         </message>
         <message>
-            <source>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
-            <translation>支援 Google 翻譯、Microsoft 翻譯工具、LibreTranslate、DeepL、DeepLX、百度和有道</translation>
+            <source>Google Translate (Cloud and Web), Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
+            <translation>支援 Google 翻譯（雲端 API 和網頁版）、Microsoft 翻譯工具、LibreTranslate、DeepL、DeepLX、百度和有道</translation>
         </message>
         <message>
             <source>Group recognized text before translating</source>
@@ -6475,6 +6475,10 @@ Unavailable: %2</source>
             <translation>Google 翻譯</translation>
         </message>
         <message>
+            <source>Google Translate (Web)</source>
+            <translation>Google 翻譯（網頁版）</translation>
+        </message>
+        <message>
             <source>LibreTranslate</source>
             <translation>LibreTranslate</translation>
         </message>
@@ -6513,6 +6517,10 @@ Unavailable: %2</source>
         <message>
             <source>Save</source>
             <translation>儲存</translation>
+        </message>
+        <message>
+            <source>Sends text to Google Translate without an API key.</source>
+            <translation>將文字傳送到 Google 翻譯，無需 API 金鑰。</translation>
         </message>
         <message>
             <source>Service format</source>

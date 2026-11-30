@@ -9,12 +9,24 @@
 #include <optional>
 
 namespace snow_shot::text_translation {
+inline const QString googleWebRpcId = QStringLiteral("MkEWBc");
+inline constexpr qsizetype googleWebTextLimit = 5'000;
+
+inline bool googleWebVerificationRequired(const QUrl& redirect) {
+    const auto host = redirect.host();
+    return (host == u"www.google.com" || host == u"translate.google.com" ||
+            host == u"www.google.com.hk" || host == u"translate.google.com.hk") &&
+           redirect.path() == u"/sorry/index";
+}
+
 inline std::optional<QString> language(const QString& provider, const QString& code, bool target) {
-    if (provider == googleTranslationProvider || provider == microsoftTranslationProvider ||
-        provider == libreTranslationProvider) {
+    const bool googleWeb = provider == googleWebTranslationProvider;
+    const bool google = googleWeb || provider == googleTranslationProvider;
+    const bool libre = provider == libreTranslationProvider;
+    if (google || provider == microsoftTranslationProvider || libre) {
         if (!target && (code.isEmpty() || code == u"auto"))
-            return provider == libreTranslationProvider ? QStringLiteral("auto") : QString();
-        if (provider == googleTranslationProvider) {
+            return googleWeb || libre ? QStringLiteral("auto") : QString();
+        if (google) {
             if (code == u"zh-Hans")
                 return QStringLiteral("zh-CN");
             if (code == u"zh-Hant")
@@ -70,7 +82,13 @@ inline std::optional<QString> language(const QString& provider, const QString& c
 inline QUrl endpoint(const TextTranslationConfiguration& config,
                      const SnowShotTranslationRequest& request) {
     QUrl url(config.endpoint);
-    if (config.provider == microsoftTranslationProvider) {
+    if (config.provider == googleWebTranslationProvider) {
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("rpcids"), googleWebRpcId);
+        query.addQueryItem(QStringLiteral("source-path"), QStringLiteral("/"));
+        query.addQueryItem(QStringLiteral("rt"), QStringLiteral("c"));
+        url.setQuery(query);
+    } else if (config.provider == microsoftTranslationProvider) {
         const auto source = language(config.provider, request.sourceLanguage, false);
         const auto target = language(config.provider, request.targetLanguage, true);
         if (!source || !target)
@@ -95,6 +113,18 @@ inline QByteArray body(const TextTranslationConfiguration& config,
     const auto target = language(config.provider, request.targetLanguage, true);
     if (!source || !target)
         return {};
+    if (config.provider == googleWebTranslationProvider) {
+        const QJsonArray input{request.text, *source, *target, true};
+        const QJsonArray arguments{input, QJsonArray{QJsonValue(QJsonValue::Null)}};
+        const QJsonArray call{
+            googleWebRpcId,
+            QString::fromUtf8(QJsonDocument(arguments).toJson(QJsonDocument::Compact)),
+            QJsonValue(QJsonValue::Null), QStringLiteral("generic")};
+        const QJsonArray batch{QJsonValue(call)};
+        const auto payload =
+            QJsonDocument(QJsonArray{QJsonValue(batch)}).toJson(QJsonDocument::Compact);
+        return "f.req=" + QUrl::toPercentEncoding(QString::fromUtf8(payload));
+    }
     if (config.provider == googleTranslationProvider) {
         QJsonObject object{{QStringLiteral("q"), request.text},
                            {QStringLiteral("target"), *target},
@@ -171,7 +201,43 @@ struct Response {
     bool valid = false;
     bool throttled = false;
 };
+inline Response parseGoogleWeb(const QByteArray& bytes) {
+    // This response starts with an XSSI prefix, followed by JSON frames separated by newlines.
+    if (!bytes.startsWith(")]}'"))
+        return {};
+    for (const auto& line : bytes.split('\n')) {
+        const auto frame = line.trimmed();
+        if (!frame.startsWith('['))
+            continue;
+        for (const auto& value : QJsonDocument::fromJson(frame).array()) {
+            const auto reply = value.toArray();
+            if (reply.at(0).toString() != u"wrb.fr" || reply.at(1).toString() != googleWebRpcId)
+                continue;
+
+            const auto data = QJsonDocument::fromJson(reply.at(2).toString().toUtf8()).array();
+            const auto translation = data.at(1).toArray().at(0).toArray().at(0).toArray();
+            QString text;
+            for (const auto& segment : translation.at(5).toArray()) {
+                const auto segmentText = segment.toArray().at(0);
+                if (!segmentText.isString())
+                    return {};
+                const auto part = segmentText.toString();
+                if (!text.isEmpty() && !part.isEmpty() && !text.back().isSpace() &&
+                    !part.front().isSpace())
+                    text += u' ';
+                text += part;
+            }
+            if (text.isEmpty())
+                text = translation.at(0).toString();
+            return {text, {}, !text.trimmed().isEmpty()};
+        }
+    }
+    return {};
+}
+
 inline Response parse(const QString& provider, const QByteArray& bytes) {
+    if (provider == googleWebTranslationProvider)
+        return parseGoogleWeb(bytes);
     Response result;
     const auto document = QJsonDocument::fromJson(bytes);
     if (provider == microsoftTranslationProvider && document.isArray()) {

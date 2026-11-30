@@ -3302,8 +3302,8 @@
             <translation>Global shortcuts page</translation>
         </message>
         <message>
-            <source>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
-            <translation>Google Translate, Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</translation>
+            <source>Google Translate (Cloud and Web), Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</source>
+            <translation>Google Translate (Cloud and Web), Microsoft Translator, LibreTranslate, DeepL, DeepLX, Baidu, and Youdao</translation>
         </message>
         <message>
             <source>Group recognized text before translating</source>
@@ -6475,6 +6475,10 @@ Unavailable: %2</translation>
             <translation>Google Translate</translation>
         </message>
         <message>
+            <source>Google Translate (Web)</source>
+            <translation>Google Translate (Web)</translation>
+        </message>
+        <message>
             <source>LibreTranslate</source>
             <translation>LibreTranslate</translation>
         </message>
@@ -6513,6 +6517,10 @@ Unavailable: %2</translation>
         <message>
             <source>Save</source>
             <translation>Save</translation>
+        </message>
+        <message>
+            <source>Sends text to Google Translate without an API key.</source>
+            <translation>Sends text to Google Translate without an API key.</translation>
         </message>
         <message>
             <source>Service format</source>

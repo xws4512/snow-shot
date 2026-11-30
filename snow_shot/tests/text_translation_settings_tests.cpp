@@ -297,6 +297,36 @@ void contracts(QApplication& app) {
                             QStringLiteral("access-token"),
                     "editing DeepLX saves its token and preserves identity");
         }
+        {
+            auto* webModal = open();
+            auto* webBody = webModal->contentWidget();
+            auto* webProvider =
+                webBody->findChild<AdComboBox*>(QStringLiteral("translationProvider"));
+            auto* webEndpoint = webBody->findChild<AdLineEdit*>(QStringLiteral("apiUrl"));
+            auto* webKey = webBody->findChild<AdPasswordEdit*>(QStringLiteral("apiKey"));
+            auto* webApplicationId =
+                webBody->findChild<AdLineEdit*>(QStringLiteral("applicationId"));
+            webEndpoint->setText(QStringLiteral("https://example.com/unused"));
+            webKey->setText(QStringLiteral("unused-key"));
+            webProvider->setCurrentValue(googleWebTranslationProvider);
+            settle();
+            require(webProvider->currentValue().toString() == googleWebTranslationProvider &&
+                        !webEndpoint->isVisible() && !webKey->isVisible() &&
+                        !webApplicationId->isVisible(),
+                    "Google Web hides the endpoint and credentials");
+            webBody->findChild<AdLineEdit*>(QStringLiteral("modelName"))
+                ->setText(QStringLiteral("Google Web"));
+            webModal->acceptButton()->click();
+            settle();
+
+            const auto webModels = session.textTranslationConfigurations();
+            require(webModels.size() == 3 &&
+                        webModels.last().provider == googleWebTranslationProvider &&
+                        webModels.last().endpoint == googleWebTranslationEndpoint &&
+                        webModels.last().apiKey.isEmpty() &&
+                        webModels.last().applicationId.isEmpty(),
+                    "Google Web saves with the fixed endpoint and no credentials");
+        }
         const CustomAiModelConfiguration ai{QUuid::createUuid().toString(QUuid::WithoutBraces),
                                             QStringLiteral("AI"),
                                             QStringLiteral("http://localhost/v1"),

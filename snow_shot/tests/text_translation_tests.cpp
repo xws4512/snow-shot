@@ -151,6 +151,90 @@ void persistence(const QString& provider) {
     require(textTranslationConfigurationsFromJson(imported.values[key]).first().apiKey.isEmpty(),
             "changed endpoint cannot inherit secret");
 }
+void googleWebProtocol() {
+    auto web = config(googleWebTranslationEndpoint, googleWebTranslationProvider);
+    web.apiKey.clear();
+    web.applicationId.clear();
+    const QString input = QStringLiteral("Spring + autumn & winter\n中文");
+    const SnowShotTranslationRequest request{
+        {}, QStringLiteral("auto"), QStringLiteral("zh-Hant"), input, {}};
+
+    const auto url = text_translation::endpoint(web, request);
+    require(url.scheme() == u"https" && url.host() == u"translate.google.com.hk" &&
+                QUrlQuery(url).queryItemValue(QStringLiteral("rpcids")) == u"MkEWBc",
+            "Google Web uses the fixed HTTPS web endpoint");
+    const auto body = text_translation::body(web, request, {}, {});
+    require(body.startsWith("f.req=") && !body.contains('&') && !body.contains('+'),
+            "Google Web sends one properly encoded form field");
+    const auto call = QJsonDocument::fromJson(QByteArray::fromPercentEncoding(body.sliced(6)))
+                          .array()
+                          .at(0)
+                          .toArray()
+                          .at(0)
+                          .toArray();
+    const auto payload = QJsonDocument::fromJson(call.at(1).toString().toUtf8()).array();
+    const auto arguments = payload.at(0).toArray();
+    require(call.at(0).toString() == u"MkEWBc" && arguments.at(0).toString() == input &&
+                arguments.at(1).toString() == u"auto" && arguments.at(2).toString() == u"zh-TW",
+            "Google Web preserves the source text and maps traditional Chinese");
+
+    const auto frame = [](const QJsonArray& translated) {
+        const QJsonArray group{QJsonValue(translated)};
+        const QJsonArray result{QJsonValue(group)};
+        const QJsonArray translationData{QJsonValue(QJsonValue::Null), result};
+        const QJsonArray reply{
+            QStringLiteral("wrb.fr"), QStringLiteral("MkEWBc"),
+            QString::fromUtf8(QJsonDocument(translationData).toJson(QJsonDocument::Compact))};
+        const auto json =
+            QJsonDocument(QJsonArray{QJsonValue(reply)}).toJson(QJsonDocument::Compact);
+        return ")]}'\n\n" + QByteArray::number(json.size()) + '\n' + json + '\n';
+    };
+    const QJsonArray segments{QJsonArray{QStringLiteral("第一行。\n")},
+                              QJsonArray{QStringLiteral("第二行。")}};
+    const QJsonValue null(QJsonValue::Null);
+    const auto segmented = text_translation::parse(
+        web.provider,
+        frame(QJsonArray{QStringLiteral("partial"), null, null, null, null, segments}));
+    require(segmented.valid && segmented.text == u"第一行。\n第二行。",
+            "Google Web preserves line breaks between translated segments");
+    const auto whole = text_translation::parse(
+        web.provider, frame(QJsonArray{QStringLiteral("translated")}));
+    require(whole.valid && whole.text == u"translated",
+            "Google Web accepts a complete translation with no segments");
+    const auto empty =
+        text_translation::parse(web.provider, ")]}'\n[[\"wrb.fr\",\"MkEWBc\",null]]");
+    require(!text_translation::parse(web.provider, "<html>Unavailable</html>").valid &&
+                !empty.valid,
+            "Google Web rejects error pages and missing translation payloads");
+    require(text_translation::googleWebVerificationRequired(
+                QUrl(QStringLiteral("https://www.google.com/sorry/index?continue=translate"))) &&
+                text_translation::googleWebVerificationRequired(
+                    QUrl(QStringLiteral("https://www.google.com.hk/sorry/index?continue=translate"))) &&
+                text_translation::googleWebVerificationRequired(
+                    url.resolved(QUrl(QStringLiteral("/sorry/index")))) &&
+                !text_translation::googleWebVerificationRequired(
+                    QUrl(QStringLiteral("https://consent.google.com/"))),
+            "Google Web recognizes a verification redirect without following it");
+
+    bool valid = false;
+    require(textTranslationConfigurationsFromJson(textTranslationConfigurationsToJson({web}),
+                                                 &valid) == TextTranslationConfigurations{web} &&
+                valid,
+            "Google Web settings round-trip without credentials");
+    auto legacy = web;
+    legacy.endpoint =
+        QStringLiteral("https://translate.google.com/_/TranslateWebserverUi/data/batchexecute");
+    require(textTranslationConfigurationsFromJson(textTranslationConfigurationsToJson({legacy}),
+                                                 &valid) == TextTranslationConfigurations{web} &&
+                valid,
+            "Google Web settings migrate the previous endpoint while preserving the service");
+    web.endpoint = QStringLiteral("https://example.com/translate");
+    require(textTranslationConfigurationsFromJson(textTranslationConfigurationsToJson({web}),
+                                                 &valid).isEmpty() &&
+                !valid,
+            "Google Web settings reject a different endpoint");
+}
+
 void newProviderProtocols() {
     const QString source = QStringLiteral("Hello & goodbye\n<text>");
     const SnowShotTranslationRequest request{
@@ -845,6 +929,7 @@ int main(int argc, char** argv) {
         unavailableCatalog(provider);
     }
     newProviderProtocols();
+    googleWebProtocol();
     customOnlyTranslation();
     protocols();
     additionalProviderLanguages();

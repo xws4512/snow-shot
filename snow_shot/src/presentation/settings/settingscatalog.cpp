@@ -5214,8 +5214,9 @@ constexpr CatalogSectionRecord catalogPageConnectionsServicesSections[] = {
         .id = u"text-translation",
         .title = settingsText(QT_TRANSLATE_NOOP("SettingsCatalog", "Translation services")),
         .description = settingsText(QT_TRANSLATE_NOOP(
-            "SettingsCatalog", "Google Translate, Microsoft Translator, LibreTranslate, DeepL, "
-                               "DeepLX, Baidu, and Youdao")),
+            "SettingsCatalog",
+            "Google Translate (Cloud and Web), Microsoft Translator, LibreTranslate, DeepL, "
+            "DeepLX, Baidu, and Youdao")),
         .reset = SettingsSectionReset ::TextTranslationConfigurations,
         .items = catalogPageConnectionsServicesSectionTextTranslationItems,
         .factory = nullptr,

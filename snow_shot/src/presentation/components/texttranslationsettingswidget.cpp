@@ -33,6 +33,8 @@ namespace {
 QString translationProviderLabel(const QString& provider) {
     if (provider == googleTranslationProvider)
         return TextTranslationSettingsWidget::tr("Google Translate");
+    if (provider == googleWebTranslationProvider)
+        return TextTranslationSettingsWidget::tr("Google Translate (Web)");
     if (provider == microsoftTranslationProvider)
         return TextTranslationSettingsWidget::tr("Microsoft Translator");
     if (provider == libreTranslationProvider)
@@ -424,12 +426,15 @@ void TextTranslationSettingsWidget::submitEditor(bool saveChanges) {
                                        m_inputs[3]->text().trimmed(),
                                        static_cast<int>(m_concurrency->value())};
     const bool google = value.provider == googleTranslationProvider;
+    const bool googleWeb = value.provider == googleWebTranslationProvider;
     const bool microsoft = value.provider == microsoftTranslationProvider;
     const QString fixedEndpoint = fixedTranslationEndpoint(value.provider);
     if (!fixedEndpoint.isEmpty())
         value.endpoint = fixedEndpoint;
-    if (google || value.provider == libreTranslationProvider)
+    if (google || googleWeb || value.provider == libreTranslationProvider)
         value.applicationId.clear();
+    if (googleWeb)
+        value.apiKey.clear();
     auto models = m_session.textTranslationConfigurations();
     std::array<QString, 4> errors;
     if (value.name.isEmpty()) {
@@ -508,6 +513,7 @@ void TextTranslationSettingsWidget::translateModal() {
         const bool deepL = provider.isEmpty() || provider == QStringLiteral("deepl");
         const bool deepLX = provider == QStringLiteral("deeplx");
         const bool google = provider == googleTranslationProvider;
+        const bool googleWeb = provider == googleWebTranslationProvider;
         const bool microsoft = provider == microsoftTranslationProvider;
         const bool libre = provider == libreTranslationProvider;
         const char* labels[] = {
@@ -536,7 +542,9 @@ void TextTranslationSettingsWidget::translateModal() {
             microsoft ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
                                           "Required for regional or multi-service Azure resources")
                       : nullptr,
-            nullptr,
+            googleWeb ? QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
+                                          "Sends text to Google Translate without an API key.")
+                      : nullptr,
             QT_TRANSLATE_NOOP("TextTranslationSettingsWidget",
                               "Maximum simultaneous requests for this configuration across "
                               "translation jobs (1-16)")};
@@ -546,14 +554,15 @@ void TextTranslationSettingsWidget::translateModal() {
             metadata.description = {"TextTranslationSettingsWidget", descriptions[i]};
             m_formFields[i]->setMetadata(metadata);
         }
-        m_formFields[1]->setFieldVisible(!google && !microsoft);
-        m_formFields[3]->setFieldVisible(!deepL && !deepLX && !google && !libre);
+        m_formFields[1]->setFieldVisible(!google && !googleWeb && !microsoft);
+        m_formFields[2]->setFieldVisible(!googleWeb);
+        m_formFields[3]->setFieldVisible(!deepL && !deepLX && !google && !googleWeb && !libre);
         const QSignalBlocker blocker(m_provider);
         QVector<AdComboBox::Option> options;
         const QStringList ids{QStringLiteral("deepl"), QStringLiteral("deeplx"),
                               QStringLiteral("baidu"), QStringLiteral("youdao"),
-                              googleTranslationProvider, microsoftTranslationProvider,
-                              libreTranslationProvider};
+                              googleTranslationProvider, googleWebTranslationProvider,
+                              microsoftTranslationProvider, libreTranslationProvider};
         for (const auto& id : ids) {
             AdComboBox::Option option;
             option.value = id;
