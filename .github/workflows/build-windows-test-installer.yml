@@ -1,0 +1,79 @@
+name: Build Snow Shot Windows installer
+
+on:
+  push:
+    branches:
+      - codex/windows-installer-26a081f
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VCPKG_BINARY_SOURCES: clear
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+    steps:
+      - name: Check out the requested Snow Shot revision
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 26a081feb2ff4de1a2527c633aa91be3483d8cf9
+          submodules: recursive
+          persist-credentials: false
+      - name: Prepare CMake and NSIS
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = if (Get-Command cmake -ErrorAction SilentlyContinue) {
+            [regex]::Match((cmake --version | Select-Object -First 1), '\d+\.\d+\.\d+').Value
+          } else { '0.0.0' }
+          if ([version]$version -lt [version]'4.2.0') {
+            choco install cmake --version=4.2.3 --yes --no-progress --force
+            if ($LASTEXITCODE -ne 0) { throw 'CMake installation failed' }
+            "$env:ProgramFiles\CMake\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          $nsisPath = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path -LiteralPath $nsisPath)) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS installation failed' }
+          }
+          if (Test-Path -LiteralPath $nsisPath) {
+            Split-Path -Parent $nsisPath | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          rustc --version
+          if ($LASTEXITCODE -ne 0) { throw 'Rust is unavailable' }
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name,Free
+      - name: Build static Windows dependencies
+        run: ./scripts/bootstrap.ps1 -Architecture x64 -VcpkgVariants Static -SkipQtValidation
+      - name: Build the repository's pinned Qt
+        run: |
+          $qtPrefix = Join-Path $PWD '.tools/qt/6.12.0/msvc2026_64-static-system-codecs'
+          ./scripts/build-static-qt.ps1 -InstallPrefix $qtPrefix -Architecture x64 -Parallelism 4
+          "SNOW_QT_STATIC_DIR=$qtPrefix/lib/cmake/Qt6" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build and validate the NSIS installer
+        run: |
+          $actualRevision = (git rev-parse HEAD).Trim()
+          if ($actualRevision -ne '26a081feb2ff4de1a2527c633aa91be3483d8cf9') { throw 'Unexpected source revision' }
+          ./scripts/package-snow-shot.ps1 -Architecture x64 -Parallelism 4
+          $output = 'build/snow-shot-msvc-release'
+          $installer = @(Get-ChildItem -LiteralPath $output -File -Filter 'snow-shot-*-windows-x64-offline.exe')
+          if ($installer.Count -ne 1) { throw 'Expected one x64 offline installer' }
+          $recorded = ((Get-Content -LiteralPath "$($installer[0].FullName).sha256" -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -LiteralPath $installer[0].FullName -Algorithm SHA256).Hash
+          if ($actual -ne $recorded) { throw 'Installer checksum mismatch' }
+          Write-Host "Verified $($installer[0].Name) SHA256 $actual"
+      - name: Upload the verified installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: snow-shot-windows-x64-offline-26a081f
+          path: |
+            build/snow-shot-msvc-release/snow-shot-*-windows-x64-offline.exe
+            build/snow-shot-msvc-release/snow-shot-*-windows-x64-offline.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
