@@ -1,0 +1,46 @@
+name: Check the Google Hong Kong translation protocol
+on:
+  push:
+    branches:
+      - codex/verify-google-hk-ffc4ddd
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ffc4ddd2c5b9c6ac6f4be2e93742c69de37f4bc5
+          persist-credentials: false
+      - name: Install Qt development headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qt6-base-dev
+      - name: Compile and run the Google Web protocol regression
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("snow_shot/tests/text_translation_tests.cpp").read_text(encoding="utf-8")
+          config = "TextTranslationConfiguration config" + source.split(
+              "TextTranslationConfiguration config", 1
+          )[1].split("class HttpServer", 1)[0]
+          test = "void googleWebProtocol() {" + source.split(
+              "void googleWebProtocol() {", 1
+          )[1].split("void newProviderProtocols()", 1)[0]
+          Path("google_web_protocol_check.cpp").write_text(
+              '#include "texttranslationprotocol.h"\n'
+              '#include <cstdio>\n#include <cstdlib>\n'
+              'using namespace snow_shot;\n'
+              'void require(bool ok, const char* message) {\n'
+              '    if (!ok) { std::fprintf(stderr, "%s\\n", message); std::exit(1); }\n'
+              '}\n' + config + test +
+              'int main() { googleWebProtocol(); std::puts("Google Web protocol regression passed"); }\n',
+              encoding="utf-8",
+          )
+          PY
+          g++ -std=c++20 -fPIC -Isnow_shot/include -Isnow_shot/src/network google_web_protocol_check.cpp \
+            $(pkg-config --cflags --libs Qt6Gui Qt6Core) -o google_web_protocol_check
+          ./google_web_protocol_check
