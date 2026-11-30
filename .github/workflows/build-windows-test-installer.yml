@@ -72,14 +72,52 @@ jobs:
         with:
           path: ${{ runner.temp }}/snow-vcpkg-cache
           key: snow-shot-26a081f-windows-x64-vcpkg-v1
+      - name: Restore the audited Qt kit
+        id: qt-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .tools/qt/6.12.0/msvc2026_64-static-system-codecs
+          key: snow-shot-26a081f-windows-x64-qt-6.12.0-v1
       - name: Build the repository's pinned Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
         run: |
           $qtPrefix = Join-Path $PWD '.tools/qt/6.12.0/msvc2026_64-static-system-codecs'
           $qtSourceParent = Join-Path $env:RUNNER_TEMP 'snow-qt-6.12.0-x64'
           New-Item -ItemType Directory -Force -Path $qtSourceParent | Out-Null
           $qtSource = Join-Path $qtSourceParent 'qt-everywhere-src-6.12.0'
           ./scripts/build-static-qt.ps1 -InstallPrefix $qtPrefix -SourceDirectory $qtSource -Architecture x64 -Parallelism 4
-          "SNOW_QT_STATIC_DIR=$qtPrefix/lib/cmake/Qt6" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Save the compiled Qt kit
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .tools/qt/6.12.0/msvc2026_64-static-system-codecs
+          key: snow-shot-26a081f-windows-x64-qt-6.12.0-v1
+      - name: Check Qt discovery and print its validation results
+        run: |
+          . ./scripts/snow-build-environment.ps1
+          Add-SnowMsvcToolsToPath -Architecture x64 | Out-Null
+          $prefix = (Resolve-Path -LiteralPath '.tools/qt/6.12.0/msvc2026_64-static-system-codecs').Path
+          $dir = Join-Path $prefix 'lib\cmake\Qt6'
+          $stampPath = Join-Path $prefix 'share\snow-apps\static-qt-build.json'
+          $stamp = Get-Content -Raw -LiteralPath $stampPath | ConvertFrom-Json
+          $probes = [ordered]@{
+            ResolvedPath = $dir
+            Config = (Test-Path -LiteralPath (Join-Path $dir 'Qt6Config.cmake') -PathType Leaf)
+            Version = (Get-SnowQtKitVersion -Qt6Dir $dir)
+            ReleaseTargets = (Test-Path -LiteralPath (Join-Path $dir '..\Qt6Core\Qt6CoreTargets-release.cmake') -PathType Leaf)
+            Codecs = (Test-SnowQtSystemCodecKit -Qt6Dir $dir -Architecture x64)
+            Translations = (Test-SnowQtTranslationKit -Qt6Dir $dir)
+            Stamp = (Test-SnowStaticQtStamp -Stamp $stamp -Architecture x64)
+            ToolHashes = (Test-SnowQtHostToolHashes -Stamp $stamp -Prefix $prefix)
+            Platform = (Test-SnowQtArchitecture -Qt6Dir $dir -Architecture x64)
+          }
+          Write-Host ($probes | ConvertTo-Json)
+          Get-Content -LiteralPath (Join-Path $dir 'Qt6ConfigVersionImpl.cmake') |
+            Select-String -Pattern 'set\(PACKAGE_VERSION ' | ForEach-Object { Write-Host $_.Line }
+          Write-Host ($stamp | ConvertTo-Json -Depth 4)
+          $validated = Resolve-SnowQtDir -Qt6Dir $dir -Preset 'snow-shot-msvc-release'
+          "SNOW_QT_STATIC_DIR=$validated" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Build and validate the NSIS installer
         run: |
           $actualRevision = (git rev-parse HEAD).Trim()
