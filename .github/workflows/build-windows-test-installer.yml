@@ -142,7 +142,7 @@ jobs:
             @{ Path = 'snow_shot/rust/snow-shot-updater/Cargo.toml'; Features = @() }
           )
           foreach ($manifest in $manifests) {
-            $toolchain = if ($manifest.Toolchain) { @($manifest.Toolchain) } else { @() }
+            $toolchain = @(if ($manifest.Toolchain) { $manifest.Toolchain })
             $options = $manifest.Features
             $arguments = @('metadata', '--locked', '--filter-platform', $target, '--format-version', '1', '--manifest-path', $manifest.Path) + $options
             & cargo @toolchain @arguments | Out-Null
