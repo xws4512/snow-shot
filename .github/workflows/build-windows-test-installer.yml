@@ -202,13 +202,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Text translation test configuration failed' }
           & cmake --build $output --config Release --target snow-shot-text-translation-tests --parallel 4
           if ($LASTEXITCODE -ne 0) { throw 'Text translation test build failed' }
-          & ctest --test-dir $output -C Release --output-on-failure --tests-regex '^snow-shot-text-translation-tests        if: ${{ failure() && steps.cargo-cache.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: build/snow-shot-msvc-release/cargo
-          key: snow-shot-26a081f-windows-x64-rust-1.97.1-target-v1
- --no-tests=error
+          & ctest --test-dir $output -C Release --output-on-failure --tests-regex '^snow-shot-text-translation-tests$' --no-tests=error
           if ($LASTEXITCODE -ne 0) { throw 'Text translation tests failed' }
       - name: Retain Rust build outputs if packaging fails
         if: ${{ failure() && steps.cargo-cache.outputs.cache-hit != 'true' }}
