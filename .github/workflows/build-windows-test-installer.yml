@@ -131,19 +131,52 @@ jobs:
         with:
           path: build/snow-shot-msvc-release/cargo
           key: snow-shot-26a081f-windows-x64-rust-1.97.1-target-v1
-      - name: Build and validate the NSIS installer
+      - name: Prepare Cargo dependencies for offline license collection
+        run: |
+          . ./scripts/snow-ocr-toolchain.ps1
+          $target = 'x86_64-pc-windows-msvc'
+          $manifests = @(
+            @{ Path = 'snow_rust_ffi/Cargo.toml'; Features = @('--features', 'selected-text,language-detection') }
+            @{ Path = 'snow-crates/crates/snow-ocr-process/Cargo.toml'; Toolchain = "+$(Get-SnowOcrToolchain)"; Features = @('--no-default-features', '--features', 'crash-diagnostics,gpu') }
+            @{ Path = 'snow_shot/rust/snow-shot-mcp/Cargo.toml'; Features = @() }
+            @{ Path = 'snow_shot/rust/snow-shot-updater/Cargo.toml'; Features = @() }
+          )
+          foreach ($manifest in $manifests) {
+            $toolchain = if ($manifest.Toolchain) { @($manifest.Toolchain) } else { @() }
+            $options = $manifest.Features
+            $arguments = @('metadata', '--locked', '--filter-platform', $target, '--format-version', '1', '--manifest-path', $manifest.Path) + $options
+            & cargo @toolchain @arguments | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not prepare Cargo metadata for $($manifest.Path)" }
+            & cargo @toolchain @arguments --offline | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Offline Cargo metadata is unavailable for $($manifest.Path)" }
+          }
+      - name: Build and package Snow Shot
+        id: package
         run: |
           $actualRevision = (git rev-parse HEAD).Trim()
           if ($actualRevision -ne '26a081feb2ff4de1a2527c633aa91be3483d8cf9') { throw 'Unexpected source revision' }
           ./scripts/package-snow-shot.ps1 -Architecture x64 -Parallelism 4
+      - name: Verify the offline Windows installer
+        id: verify-offline
+        if: ${{ !cancelled() && steps.package.outcome != 'skipped' }}
+        run: |
           $output = 'build/snow-shot-msvc-release'
           $installer = @(Get-ChildItem -LiteralPath $output -File -Filter 'snow-shot-*-windows-x64-offline.exe')
           if ($installer.Count -ne 1) { throw 'Expected one x64 offline installer' }
+          $manifestPath = [IO.Path]::ChangeExtension($installer[0].FullName, '.manifest.json')
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
           $recorded = ((Get-Content -LiteralPath "$($installer[0].FullName).sha256" -Raw).Trim() -split '\s+')[0]
           $actual = (Get-FileHash -LiteralPath $installer[0].FullName -Algorithm SHA256).Hash
-          if ($actual -ne $recorded) { throw 'Installer checksum mismatch' }
+          if ($actual -ne $recorded -or $actual -ne $manifest.Installer.Sha256 -or
+              $installer[0].Length -ne $manifest.Installer.Bytes -or
+              $installer[0].Name -cne $manifest.Installer.Path -or
+              $manifest.Variant -cne 'offline' -or $manifest.Platform -cne 'windows-x64' -or
+              $manifest.NativeValidation.Passed -ne $true) {
+            throw 'The offline installer did not pass manifest and checksum validation'
+          }
           Write-Host "Verified $($installer[0].Name) SHA256 $actual"
       - name: Upload the verified installer
+        if: ${{ !cancelled() && steps.verify-offline.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: snow-shot-windows-x64-offline-26a081f
