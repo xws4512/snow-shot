@@ -143,3 +143,5 @@ cd snow-shot
 
 Snow Shot 基于 [GPL-3.0-or-later](snow_shot/COPYRIGHT) 开源。
 各组件和第三方依赖保留各自许可证，详见[仓库许可范围](LICENSE.md)和[第三方声明](snow_shot/THIRD_PARTY_NOTICES.md)。
+
+[Anthropic / Claude 数据使用声明](./ANTHROPIC-DATA-USE.md)

@@ -153,3 +153,5 @@ Snow Shot is licensed under [GPL-3.0-or-later](snow_shot/COPYRIGHT).
 Components and bundled dependencies retain their respective licenses; see the
 [repository license scope](LICENSE.md) and
 [third-party notices](snow_shot/THIRD_PARTY_NOTICES.md).
+
+[Anthropic / Claude data use notice](./ANTHROPIC-DATA-USE.md)
